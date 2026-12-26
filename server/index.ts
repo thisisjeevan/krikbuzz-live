@@ -8,7 +8,7 @@ const server=createServer(api(()=>advance(true)))
 const hub=await realtime(server)
 async function advance(force=false){
  const b=await tick(force)
- if(b)hub.notify()
+ if(b){hub.notify();if(b.complete||b.state.done)hub.notify({type:'leaderboard'})}
  return b
 }
 async function simulate(){

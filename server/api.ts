@@ -1,3 +1,4 @@
+import {board,predict,profile} from './predictions.ts'
 import express from 'express'
 import {ZodError} from 'zod'
 import {auth,user} from './auth.ts'
@@ -30,6 +31,9 @@ export function api(advance=()=>tick(true)){
  if((await user(req)).role!=='admin')fail(403,'Admin access required.')
  res.json(await advance())
  })
+ app.post('/api/matches/:id/predictions',async(req,res)=>res.status(201).json(await predict((await user(req)).id,req.body)))
+ app.get('/api/matches/:id/leaderboard',async(_,res)=>res.json(await board()))
+ app.get('/api/profile',async(req,res)=>res.json(await profile((await user(req)).id)))
  app.use('/api',()=>fail(404,'Unknown endpoint'))
  app.use(express.static('dist'))
  const errors:express.ErrorRequestHandler=(err,req,res,next)=>{

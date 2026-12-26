@@ -7,3 +7,5 @@ Codex was asked to implement and test both Krikbuzz Live directives. It authored
 2. Implemented a seeded immutable delivery reducer, transactional head and server-side user lookup. Tests cover accounting and signup privilege escalation.
 
 3. Implemented per-socket replay buffers, SQL recovery scan and a same-clock load probe. Socket test recovers a missed wake-up.
+
+4. Used the match lock for picks and scoring, with -1 to identify void picks. Added bucket-edge, duplicate race and history checks.

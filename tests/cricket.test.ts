@@ -1,6 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {initial,deliver,overs,windowFor} from '../src/cricket.ts'
+import {award} from '../server/predictions.ts'
+test('bucket edges',()=>assert.deepEqual([5,6,10,11].map(r=>award(r,'0-5')),[10,3,3,0]))
 test('extras, free hits, singles and end changes',()=>{
  let s=deliver(initial(),1,'Wd').state
  assert.equal(windowFor(s)?.over,2)

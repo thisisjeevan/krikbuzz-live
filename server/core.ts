@@ -1,3 +1,4 @@
+import {settle} from './predictions.ts'
 import {query,txn,lock,type Query} from './db.ts'
 import {initial,deliver,type Ball,type State} from '../src/cricket.ts'
 import {z} from 'zod'
@@ -18,6 +19,7 @@ export async function tick(force=false){
  const b=deliver(m.state,m.seq+1,undefined,Number(process.env.SEED||73))
  await q("INSERT INTO balls VALUES ('demo',?,?,?,?)",b.seq,b.cycle,b.innings,JSON.stringify(b))
  await q("UPDATE matches SET seq=?,state=?,due=? WHERE id='demo'",b.seq,JSON.stringify(b.state),b.ts+2500)
+ if(b.complete||b.state.done)await settle(q,b)
  return b
  })
 }

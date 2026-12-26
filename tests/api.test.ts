@@ -26,6 +26,15 @@ test('HTTP contract and roles',async t=>{
  assert.equal((await call('auth/login',{...data,password:'wrongkey'})).status,401)
  token=(await (await call('auth/login',data)).json()).token
  assert.equal((await call(root+'simulate',{})).status,403)
+ const pick={cycle:1,innings:1,over:2,bucket:'6-10'}
+ const submitted=await Promise.all([1,2].map(()=>call(root+'predictions',pick)))
+ assert.deepEqual(submitted.map(r=>r.status).sort(),[201,409])
+ assert.equal((await call(root+'predictions',{...pick,bucket:'7+'})).status,400)
+ let ball
+ do{ball=await tick(true)}while(!ball?.complete||ball.over<2)
+ assert.equal((await call(root+'predictions',pick)).status,409)
+ assert.equal((await (await call(root+'leaderboard')).json()).leaderboard[0].played,1)
+ assert.equal((await (await call('profile')).json()).played,1)
  await query("UPDATE users SET role='admin' WHERE id=?",signup.user.id)
  assert.equal((await call(root+'simulate',{})).status,200)
 })
