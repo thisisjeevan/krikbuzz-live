@@ -5,7 +5,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
@@ -17,12 +17,23 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps --no-shell chromium
       - run: npm run e2e
+  cluster:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
       - name: Test two servers and shared data
         run: |
           export JWT_SECRET=$(openssl rand -hex 32)
           export POSTGRES_PASSWORD=$(openssl rand -hex 32)
           docker compose --profile scale up --build -d
-          curl -fsS --retry 20 --retry-connrefused http://127.0.0.1:3100/api/health
-          curl -fsS --retry 20 --retry-connrefused http://127.0.0.1:3101/api/health
+          for port in 3100 3101; do
+            curl -fsS --retry 30 --retry-all-errors --retry-delay 1 --max-time 3 "http://127.0.0.1:$port/api/health"
+          done
           node tests/cluster.ts
           BASE=http://127.0.0.1:3100,http://127.0.0.1:3101 npm run load

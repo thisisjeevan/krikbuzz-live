@@ -19,3 +19,5 @@ Codex was asked to implement and test both Krikbuzz Live directives. It authored
 8. Added negative tests, isolated test databases, checked the final container rebuild, inspected screenshots and wrote the operations guide. Local Groq tests used an authorized development key only for fictional provider probes. No key was deployed. Public hosting is pending.
 
 9. The Linux Headless Shell returned an empty notification list. Selected full Chromium for the CI test to exercise the same API used locally, keeping the assertion intact.
+
+10. Full Chromium passed in CI. Docker exposed the app port before Node was ready, causing a reset on the first health probe. Added bounded startup retries and separated the cluster job from browser verification.
