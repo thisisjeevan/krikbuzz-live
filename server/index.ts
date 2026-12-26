@@ -1,10 +1,19 @@
 import {api} from './api.ts'
+import {createServer} from 'node:http'
 import {migrate} from './db.ts'
 import {tick} from './core.ts'
+import {realtime} from './realtime.ts'
 await migrate()
+const server=createServer(api(()=>advance(true)))
+const hub=await realtime(server)
+async function advance(force=false){
+ const b=await tick(force)
+ if(b)hub.notify()
+ return b
+}
 async function simulate(){
- try{await tick()}catch{console.error('Simulation retry')}
+ try{await advance()}catch{console.error('Simulation retry')}
  setTimeout(simulate,125)
 }
 await simulate()
-api().listen(Number(process.env.PORT||3000),process.env.HOST||'127.0.0.1')
+server.listen(Number(process.env.PORT||3000),process.env.HOST||'127.0.0.1')
