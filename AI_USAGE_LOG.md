@@ -11,3 +11,5 @@ Codex was asked to implement and test both Krikbuzz Live directives. It authored
 4. Used the match lock for picks and scoring, with -1 to identify void picks. Added bucket-edge, duplicate race and history checks.
 
 5. Bound the model to intent selection and constrained phrasing. Tested hostile model output, prompt injection, policy rejection and five attempts per ten seconds with offline fixtures.
+
+6. Generated original crests, procedural venue, orbit cameras, score panels and responsive navigation. Desktop and mobile browser flows passed. The initial model was unavailable. Confirmed commentary, intent and moderation on a small authorized Groq test with openai/gpt-oss-20b.

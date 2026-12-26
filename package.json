@@ -13,6 +13,9 @@
   "author": "",
   "type": "module",
   "dependencies": {
+    "@fontsource-variable/inter": "^6.0.0",
+    "@fontsource/barlow": "^6.0.0",
+    "@fontsource/barlow-condensed": "^6.0.0",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "dotenv": "^18.0.10",
