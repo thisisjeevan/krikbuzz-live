@@ -3,3 +3,5 @@
 Codex was asked to implement and test both Krikbuzz Live directives. It authored the code and documentation. The challenge contract was inferred where examples were absent. No human review is implied.
 
 1. Selected Node 24 native TypeScript execution, pg and SQLite with one shared migration. This reduces runtime setup and lets the browser import scoring types.
+
+2. Implemented a seeded immutable delivery reducer, transactional head and server-side user lookup. Tests cover accounting and signup privilege escalation.
