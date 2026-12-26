@@ -1,0 +1,28 @@
+name: Krikbuzz checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - name: Test two servers and shared data
+        run: |
+          export JWT_SECRET=$(openssl rand -hex 32)
+          export POSTGRES_PASSWORD=$(openssl rand -hex 32)
+          docker compose --profile scale up --build -d
+          curl -fsS --retry 20 --retry-connrefused http://127.0.0.1:3100/api/health
+          curl -fsS --retry 20 --retry-connrefused http://127.0.0.1:3101/api/health
+          node tests/cluster.ts
+          BASE=http://127.0.0.1:3100,http://127.0.0.1:3101 npm run load

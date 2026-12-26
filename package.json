@@ -1,11 +1,11 @@
 {
   "name": "krikbuzz-live",
   "version": "1.0.0",
-  "description": "",
+  "description": "Interactive T20 stadium, match analytics and durable live event replay",
   "scripts": {
     "start": "node server/index.ts",
     "build": "tsc && vite build",
-    "test": "node --test tests/*.test.ts",
+    "test": "node --import ./tests/isolate.ts --test tests/*.test.ts",
     "e2e": "playwright test",
     "load": "node tests/load.ts"
   },

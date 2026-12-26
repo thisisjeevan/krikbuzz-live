@@ -15,3 +15,5 @@ The two supplied directives define this baseline. No separate official JSON exam
 
 Use a single Node 24 TypeScript service with React. Serialize writes on a match row, append a delivery with its post-ball state, and maintain the head in the same transaction. Use separate tables for fans, predictions, messages, comments and push endpoints. Redis carries wake-ups between instances. SQL owns the cursor and rate window. Local SQLite allows immediate evaluation without Docker.
 
+
+See PERFORMANCE.md for executed checks, README.md for deployment status and ARCHITECTURE.md for the implemented wire shapes. The remaining acceptance gaps are a hosted URL, availability through the evaluation period, provider-delivered browser push, physical microphone and installed-app verification.

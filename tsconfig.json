@@ -1,1 +1,15 @@
-{"compilerOptions":{"target":"ES2023","module":"ESNext","moduleResolution":"bundler","jsx":"react-jsx","allowImportingTsExtensions":true,"noEmit":true,"strict":true,"skipLibCheck":true,"esModuleInterop":true,"types":["node","vite/client"]},"include":["server","src","tests","playwright.config.ts"]}
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "types": ["node", "vite/client"]
+  },
+  "include": ["server", "src", "tests", "playwright.config.ts"]
+}

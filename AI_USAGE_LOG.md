@@ -15,3 +15,5 @@ Codex was asked to implement and test both Krikbuzz Live directives. It authored
 6. Generated original crests, procedural venue, orbit cameras, score panels and responsive navigation. Desktop and mobile browser flows passed. The initial model was unavailable. Confirmed commentary, intent and moderation on a small authorized Groq test with openai/gpt-oss-20b.
 
 7. Tested the offline cache, reconnect and a synthetic service worker push. Real VAPID delivery and microphone hardware remain unverified. Two Docker servers passed the shared chat and picks probe.
+
+8. Added negative tests, isolated test databases, checked the final container rebuild, inspected screenshots and wrote the operations guide. Local Groq tests used an authorized development key only for fictional provider probes. No key was deployed. Public hosting is pending.
