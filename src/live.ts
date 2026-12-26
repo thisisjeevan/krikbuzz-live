@@ -28,6 +28,7 @@ export function useLive(){
  async function connect(){
  clearTimeout(timer)
  try{
+ if(!navigator.onLine){reconnect();return}
  if(!seq){
  const [m]=await api('/api/matches')
  const batch=await api('balls?cycle='+m.state.cycle)

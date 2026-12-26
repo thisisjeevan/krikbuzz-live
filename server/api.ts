@@ -1,4 +1,5 @@
 import {board,predict,profile} from './predictions.ts'
+import {pushRoutes} from './push.ts'
 import {community} from './community.ts'
 import express from 'express'
 import {ZodError} from 'zod'
@@ -35,6 +36,7 @@ export function api(advance=()=>tick(true),notify:(data:object)=>void=()=>{}){
  app.post('/api/matches/:id/predictions',async(req,res)=>res.status(201).json(await predict((await user(req)).id,req.body)))
  app.get('/api/matches/:id/leaderboard',async(_,res)=>res.json(await board()))
  app.get('/api/profile',async(req,res)=>res.json(await profile((await user(req)).id)))
+ pushRoutes(app)
  community(app,notify)
  app.use('/api',()=>fail(404,'Unknown endpoint'))
  app.use(express.static('dist'))

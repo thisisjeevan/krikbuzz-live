@@ -1,3 +1,4 @@
+import {Alerts} from './Alerts'
 import React,{useState,useRef,useEffect,Suspense,lazy} from 'react'
 import {createRoot} from 'react-dom/client'
 import {Radio,ChartNoAxesCombined,Target,MessagesSquare,UserRound,ChevronDown,Maximize,RotateCcw,Video,Scan,MapPin,X,Activity,ChevronLeft,ChevronRight,LogOut,Bell} from 'lucide-react'
@@ -92,7 +93,7 @@ function App(){
  <Score events={events}/>
  <div className="grid">
  <div className="stack">
- {page===0?<><Broadcast b={selected||b} events={events} replay={selected?replay:0} select={select}/><section className="panel pad"><h2><Activity/> On the field</h2><Card mini s={b.state}/></section><Arena compact {...social} s={b.state}/></>:page===1?<Vision events={events} select={select}/>:page===2?<Arena {...social} s={b.state}/>:<Chat user={user} login={login} refresh={chat}/>}
+ {page===0?<><Broadcast b={selected||b} events={events} replay={selected?replay:0} select={select}/><section className="panel pad"><h2><Activity/> On the field</h2><Card mini s={b.state}/></section><Alerts/><Arena compact {...social} s={b.state}/></>:page===1?<Vision events={events} select={select}/>:page===2?<Arena {...social} s={b.state}/>:<Chat user={user} login={login} refresh={chat}/>}
  </div>
  <aside className="stack">{page===0&&<Feed events={events} select={select}/>}<Ask/>{page!==0&&<Feed events={events} select={select}/>}</aside>
  </div></>:<p>{connection==='Offline'?'Connect to load your first match.':'Connecting to Meridian Oval…'}</p>}
@@ -101,4 +102,5 @@ function App(){
  {modal==='account'?(user?<div className="stack"><h2>{user.name}</h2><button onClick={()=>{go(2);show('')}}>View prediction history</button>{user.role==='admin'&&<button onClick={()=>api('simulate',{})}>Advance one ball</button>}<button onClick={()=>{sessionStorage.removeItem('token');auth(undefined);show('')}}><LogOut size={16}/> Log out</button></div>:<Login done={u=>{auth(u);show('')}}/>):<div className="stack"><h2>Matches</h2><button onClick={()=>{select(0);show('')}}>Coastal Wolves vs Metro Falcons · T20</button></div>}
  </dialog></>
 }
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{})
 createRoot(document.getElementById('root')!).render(<App/>)
