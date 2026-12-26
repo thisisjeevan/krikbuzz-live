@@ -6,6 +6,8 @@ export default defineConfig({
   timeout: 60000,
   use: {
     baseURL: 'http://127.0.0.1:3094',
+    // Full Chromium provides the notification store used by the service worker test.
+    channel: process.env.CHROME_PATH ? undefined : 'chromium',
     launchOptions: { executablePath: process.env.CHROME_PATH, args: ['--enable-unsafe-swiftshader'] },
   },
   webServer: {
