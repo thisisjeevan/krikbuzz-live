@@ -1,0 +1,12 @@
+CREATE TABLE IF NOT EXISTS matches(id TEXT PRIMARY KEY, seq INTEGER NOT NULL, due BIGINT NOT NULL, state TEXT NOT NULL);
+INSERT INTO matches VALUES ('demo',0,0,'{}') ON CONFLICT DO NOTHING;
+CREATE TABLE IF NOT EXISTS balls(match TEXT REFERENCES matches,seq INTEGER,cycle INTEGER, innings INTEGER, body TEXT NOT NULL,PRIMARY KEY(match,seq));
+CREATE INDEX IF NOT EXISTS cycle_idx ON balls(match,cycle,seq);
+CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, name TEXT UNIQUE NOT NULL, hash TEXT NOT NULL, role TEXT NOT NULL CHECK(role IN ('fan','admin')));
+CREATE TABLE IF NOT EXISTS picks(uid TEXT REFERENCES users, match TEXT REFERENCES matches,cycle INTEGER,innings INTEGER,ov INTEGER,bucket TEXT NOT NULL CHECK(bucket IN ('0-5','6-10','11+')),points INTEGER,actual INTEGER,PRIMARY KEY(uid,match,cycle,innings,ov));
+CREATE INDEX IF NOT EXISTS picks_idx ON picks(match,cycle,innings,ov);
+CREATE TABLE IF NOT EXISTS messages(id TEXT PRIMARY KEY,match TEXT REFERENCES matches,uid TEXT REFERENCES users,body TEXT,ts BIGINT);
+CREATE INDEX IF NOT EXISTS chat_idx ON messages(match,ts);
+CREATE TABLE IF NOT EXISTS limits(scope TEXT PRIMARY KEY,times TEXT);
+CREATE TABLE IF NOT EXISTS comments(match TEXT,seq INTEGER,line TEXT,source TEXT,recap TEXT,PRIMARY KEY(match,seq),FOREIGN KEY(match,seq) REFERENCES balls);
+CREATE TABLE IF NOT EXISTS subscriptions(endpoint TEXT PRIMARY KEY,body TEXT NOT NULL);
