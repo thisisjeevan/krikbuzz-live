@@ -1,10 +1,11 @@
 import {board,predict,profile} from './predictions.ts'
+import {community} from './community.ts'
 import express from 'express'
 import {ZodError} from 'zod'
 import {auth,user} from './auth.ts'
 import {balls,head,cursor,fail,tick} from './core.ts'
 import {teams,windowFor,overs} from '../src/cricket.ts'
-export function api(advance=()=>tick(true)){
+export function api(advance=()=>tick(true),notify:(data:object)=>void=()=>{}){
  const app=express()
  app.disable('x-powered-by')
  app.use(express.json({limit:'16kb'}))
@@ -34,6 +35,7 @@ export function api(advance=()=>tick(true)){
  app.post('/api/matches/:id/predictions',async(req,res)=>res.status(201).json(await predict((await user(req)).id,req.body)))
  app.get('/api/matches/:id/leaderboard',async(_,res)=>res.json(await board()))
  app.get('/api/profile',async(req,res)=>res.json(await profile((await user(req)).id)))
+ community(app,notify)
  app.use('/api',()=>fail(404,'Unknown endpoint'))
  app.use(express.static('dist'))
  const errors:express.ErrorRequestHandler=(err,req,res,next)=>{

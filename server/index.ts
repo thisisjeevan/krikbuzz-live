@@ -1,14 +1,15 @@
+import {annotate} from './intelligence.ts'
 import {api} from './api.ts'
 import {createServer} from 'node:http'
 import {migrate} from './db.ts'
 import {tick} from './core.ts'
 import {realtime} from './realtime.ts'
 await migrate()
-const server=createServer(api(()=>advance(true)))
+const server=createServer(api(()=>advance(true),data=>hub.notify(data)))
 const hub=await realtime(server)
 async function advance(force=false){
  const b=await tick(force)
- if(b){hub.notify();if(b.complete||b.state.done)hub.notify({type:'leaderboard'})}
+ if(b){hub.notify();setImmediate(()=>annotate(b).then(hub.notify).catch(()=>console.error('Comment unavailable')));if(b.complete||b.state.done)hub.notify({type:'leaderboard'})}
  return b
 }
 async function simulate(){

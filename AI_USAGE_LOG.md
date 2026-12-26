@@ -9,3 +9,5 @@ Codex was asked to implement and test both Krikbuzz Live directives. It authored
 3. Implemented per-socket replay buffers, SQL recovery scan and a same-clock load probe. Socket test recovers a missed wake-up.
 
 4. Used the match lock for picks and scoring, with -1 to identify void picks. Added bucket-edge, duplicate race and history checks.
+
+5. Bound the model to intent selection and constrained phrasing. Tested hostile model output, prompt injection, policy rejection and five attempts per ten seconds with offline fixtures.
