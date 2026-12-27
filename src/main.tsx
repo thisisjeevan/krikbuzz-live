@@ -295,7 +295,7 @@ function Login({ done }: { done: (u: User) => void }) {
 const pages = ['Live Match', 'Vision', 'Predictions', 'Fan Zone'],
   icons = [Radio, ChartNoAxesCombined, Target, MessagesSquare]
 function App() {
-  const { events, connection, refresh, chat } = useLive()
+  const { events, connection, refresh, chat, stream, messages, ranking } = useLive()
   const [page, go] = useState(0),
     [modal, show] = useState(''),
     [user, auth] = useState<User>(),
@@ -322,7 +322,7 @@ function App() {
     go(0)
     seek(n)
   }
-  const social = { user, login, refresh }
+  const social = { user, login, refresh, stream, ranking }
   return (
     <>
       <header>
@@ -401,7 +401,7 @@ function App() {
                 ) : page === 2 ? (
                   <Arena {...social} s={b.state} />
                 ) : (
-                  <Chat user={user} login={login} refresh={chat} />
+                  <Chat user={user} login={login} refresh={chat} messages={messages} stream={stream} />
                 )}
               </div>
               <aside className="stack">

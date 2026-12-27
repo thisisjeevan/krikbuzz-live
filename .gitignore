@@ -9,3 +9,6 @@ playwright-report/
 *.log
 .local/
 
+
+.wrangler/
+.dev.vars*

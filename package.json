@@ -7,7 +7,12 @@
     "build": "tsc && vite build",
     "test": "node --import ./tests/isolate.ts --test tests/*.test.ts",
     "e2e": "playwright test",
-    "load": "node tests/load.ts"
+    "load": "node tests/load.ts",
+    "edge:check": "tsc -p edge",
+    "edge:dev": "wrangler dev --local --ip 127.0.0.1 --port 8787 --show-interactive-dev-session=false",
+    "edge:test": "node tests/edge.ts",
+    "edge:load": "node tests/edge-load.ts",
+    "test:provider-local": "node tests/provider-local.ts"
   },
   "keywords": [],
   "author": "",
@@ -21,6 +26,7 @@
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "ioredis": "^6.2.0",
+    "jose": "^6.3.1",
     "jsonwebtoken": "^9.0.3",
     "lucide-react": "^1.96.0",
     "pg": "^8.23.1",
@@ -32,6 +38,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260702.1",
+    "esbuild": "0.28.2",
     "@playwright/test": "^1.66.1",
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
@@ -42,9 +50,11 @@
     "@types/three": "^0.188.0",
     "@types/web-push": "^3.6.4",
     "@types/ws": "^8.18.2",
+    "miniflare": "^5.20261217.1",
     "prettier": "^3.10.3",
     "typescript": "^5.9.3",
-    "vite": "^7.3.8"
+    "vite": "^7.3.8",
+    "wrangler": "^4.177.0"
   },
   "private": true
 }

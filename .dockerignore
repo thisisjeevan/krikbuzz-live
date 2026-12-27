@@ -3,6 +3,9 @@ dist
 .git
 *.sqlite*
 .env*
+.dev.vars*
+.wrangler
+wrangler.jsonc
 .local
 *.log
 test-results

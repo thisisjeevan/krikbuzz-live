@@ -25,6 +25,9 @@ export function useLive() {
   const [connection, status] = useState('Connecting')
   const [refresh, bump] = useState(0)
   const [chat, chatBump] = useState(0)
+  const [stream, setStream] = useState(false)
+  const [messages, push] = useState<any[]>([])
+  const [ranking, rank] = useState<any>()
   useEffect(() => {
     let stopped = false,
       ws: WebSocket | undefined,
@@ -91,14 +94,16 @@ export function useLive() {
           if (b.type === 'replay') mark = b.to
           if (b.type === 'live') {
             caughtUp = true
+            setStream(!!b.streamUpdates)
+            rank(undefined)
             applied = Date.now()
             status('Live')
             retry = 0
             bump((i) => i + 1)
             chatBump((i) => i + 1)
           }
-          if (b.type === 'leaderboard') bump((i) => i + 1)
-          if (b.type === 'chat') chatBump((i) => i + 1)
+          if (b.type === 'leaderboard') b.leaderboard ? rank(b) : bump((i) => i + 1)
+          if (b.type === 'chat') push((list) => [...list.slice(-59), b])
           if (b.type === 'commentary' && b.seq > seq) {
             if (pending.size < 128) pending.set(b.seq, b)
             return
@@ -160,5 +165,5 @@ export function useLive() {
       window.removeEventListener('offline', offline)
     }
   }, [])
-  return { events, connection, refresh, chat }
+  return { events, connection, refresh, chat, stream, messages, ranking }
 }

@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 for (const width of [1440, 820, 390]) {
   test('match flows ' + width, async ({ page, context }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 960 })
+    const suffix = String(Date.now()).slice(-9)
     const errors: string[] = []
     page.on('pageerror', (e) => errors.push(String(e)))
     page.on('console', (m) => {
@@ -30,8 +31,8 @@ for (const width of [1440, 820, 390]) {
     await click('Predictions')
     await click('6-10')
     await click('New fan? Create account')
-    await page.getByPlaceholder('Display name').fill('Fan' + width)
-    await page.getByPlaceholder('Email').fill('fan' + width + '@example.com')
+    await page.getByPlaceholder('Display name').fill('Fan' + width + suffix)
+    await page.getByPlaceholder('Email').fill('fan' + width + suffix + '@example.com')
     await page.locator('input[type=password]').fill('test-login-only')
     await click('Sign up')
     await click('Fan Zone')

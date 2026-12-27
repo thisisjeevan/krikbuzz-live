@@ -1,5 +1,8 @@
 # Recorded checks · 26 December 2026
 
+See [the Workers verification report](WORKERS.md) for the newer two-profile runs, measured alarm gaps, recovery probe and test methodology. The original baseline below used a fixed reconnect delay.
+
+
 Windows build 10.0.26300, Intel Core i5-13420H, 12 logical CPUs. Node 24.16.0 client on the same host. Docker Desktop engine 29.6.2 with Linux containers, Node 24 bookworm-slim, PostgreSQL 16 Alpine and Redis 7 Alpine. The SQLite baseline used a native Node process. The provider was disabled during the load runs.
 
 |Run|Start seq|Sockets|Live samples|Median ms|p95 ms|Max ms|Over 1 s|Missing|Duplicates|Recovered|

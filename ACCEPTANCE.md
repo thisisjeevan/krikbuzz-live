@@ -17,3 +17,5 @@ Use a single Node 24 TypeScript service with React. Serialize writes on a match 
 
 
 See PERFORMANCE.md for executed checks, README.md for deployment status and ARCHITECTURE.md for the implemented wire shapes. The remaining acceptance gaps are a hosted URL, availability through the evaluation period, provider-delivered browser push, physical microphone and installed-app verification.
+
+Local Workers verification and its outstanding account and live-service checks are documented in [WORKERS.md](WORKERS.md). The local-only instruction supersedes public deployment for this evaluation.

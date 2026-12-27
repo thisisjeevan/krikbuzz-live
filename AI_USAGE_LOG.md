@@ -21,3 +21,5 @@ Codex was asked to implement and test both Krikbuzz Live directives. It authored
 9. The Linux Headless Shell returned an empty notification list. Selected full Chromium for the CI test to exercise the same API used locally, keeping the assertion intact.
 
 10. Full Chromium passed in CI. Docker exposed the app port before Node was ready, causing a reset on the first health probe. Added bounded startup retries and separated the cluster job from browser verification.
+
+11. Added a local Cloudflare Workers profile, compact checkpoint storage and per-purpose AI budgets. Shared the scoring and grounded answer logic across runtimes. Tested local workerd restart, provider fixtures, offline reload and 50 sockets. Recorded initial timing failures and the timer-assisted correction in WORKERS.md. No Cloudflare login, hosted resource, production AI request or public deployment was used for this evaluation.

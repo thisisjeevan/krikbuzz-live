@@ -254,12 +254,22 @@ export function Ask() {
     </section>
   )
 }
-type Social = { user?: User; login: () => void; refresh: number }
-export function Chat({ user, login, refresh }: Social) {
-  const [list, update] = useState<any[]>([]),
+type Social = {
+  user?: User
+  login: () => void
+  refresh: number
+  stream?: boolean
+  messages?: any[]
+  ranking?: any
+}
+export function Chat({ user, login, refresh, stream, messages = [] }: Social) {
+  const [history, update] = useState<any[]>([]),
     [msg, set] = useState(''),
     [err, error] = useState(''),
     [busy, wait] = useState(false)
+  const list = Array.from(new Map([...history, ...messages].map((m) => [m.id, m])).values())
+    .sort((a, b) => a.ts - b.ts)
+    .slice(-60)
   const ref = useRef<HTMLDivElement>(null)
   async function load() {
     try {
@@ -270,9 +280,10 @@ export function Chat({ user, login, refresh }: Social) {
   }
   useEffect(() => {
     load()
+    if (stream) return
     const t = setInterval(load, 12000)
     return () => clearInterval(t)
-  }, [refresh])
+  }, [refresh, stream])
   useEffect(() => {
     if (ref.current) ref.current.scrollTop = ref.current.scrollHeight
   }, [list.length, list.at(-1)?.id])
@@ -302,7 +313,7 @@ export function Chat({ user, login, refresh }: Social) {
             try {
               await api('chat', { message: msg })
               set('')
-              load()
+              if (!stream) load()
             } catch (e: any) {
               error(e.message)
             } finally {
@@ -335,15 +346,18 @@ export function Arena({
   refresh,
   s,
   compact = false,
+  stream,
+  ranking,
 }: { s: State; compact?: boolean } & Social) {
   const [me, profile] = useState<any>(),
     [lb, board] = useState<any[]>([]),
     [err, error] = useState('')
   const n = windowFor(s)
   function update() {
-    api('leaderboard')
-      .then((r) => board(r.leaderboard))
-      .catch(() => error('Rankings unavailable'))
+    if (!compact)
+      api('leaderboard')
+        .then((r) => board(r.leaderboard))
+        .catch(() => error('Rankings unavailable'))
     if (user)
       api('/api/profile')
         .then(profile)
@@ -352,7 +366,26 @@ export function Arena({
   useEffect(() => {
     update()
     error('')
-  }, [refresh, user?.id, s.cycle, s.innings, n?.over])
+  }, [refresh, user?.id, s.cycle, stream, stream ? 0 : s.innings, stream ? 0 : n?.over])
+  useEffect(() => {
+    if (!ranking || ranking.cycle !== s.cycle) return
+    board(ranking.leaderboard)
+    // Personal results need a refresh only if a pending prediction could have settled.
+    if (
+      user &&
+      me?.picks.some(
+        (v: any) =>
+          v.points === null &&
+          v.cycle === s.cycle &&
+          (v.innings < s.innings ||
+            (v.innings === s.innings && (s.done || v.ov <= Math.floor(s.legal / 6)))),
+      )
+    ) {
+      api('/api/profile')
+        .then(profile)
+        .catch(() => error('Please sign in again.'))
+    }
+  }, [ranking])
   const rank = lb.find((p) => user?.id === p.id)?.rank
   const pick = me?.picks.find(
     (p: any) => p.cycle === n?.cycle && p.innings === n?.innings && p.ov === n?.over,

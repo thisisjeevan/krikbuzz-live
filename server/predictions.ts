@@ -1,19 +1,8 @@
-import { windowFor, bucket, type Ball } from '../src/cricket.ts'
+import { windowFor, type Ball } from '../src/cricket.ts'
 import { query, txn, type Query } from './db.ts'
-import { z } from 'zod'
+import { award, choices, schema } from './points.ts'
+export { award } from './points.ts'
 import { head, fail } from './core.ts'
-const choices = ['0-5', '6-10', '11+'] as const
-const schema = z.object({
-  bucket: z.enum(choices),
-  cycle: z.number().int().optional(),
-  innings: z.number().int().optional(),
-  over: z.number().int().min(1).max(20).optional(),
-})
-export function award(runs: number, pick: string) {
-  return [10, 3, 0][
-    Math.abs(choices.indexOf(bucket(runs)) - choices.indexOf(pick as (typeof choices)[number]))
-  ]
-}
 export async function settle(q: Query, b: Ball) {
   const key = [b.cycle, b.innings, b.over]
   if (b.complete) {

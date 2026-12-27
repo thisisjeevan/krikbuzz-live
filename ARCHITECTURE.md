@@ -1,5 +1,8 @@
 # System design
 
+The [Workers profile](WORKERS.md) uses the same React client, scoring reducer, normalization, moderation, and analyst with a SQLite-backed Durable Object. This page documents the alternative Node deployment.
+
+
 ```mermaid
 flowchart LR
  Browser[React match centre] -->|HTTP and WS| Edge[HTTPS proxy]
