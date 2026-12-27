@@ -1,22 +1,124 @@
 # Krikbuzz Live
 
-[**Watch the live match**](https://krikbuzz-live.krikbuzz-stadium.workers.dev) · [Health](https://krikbuzz-live.krikbuzz-stadium.workers.dev/api/health) · [Public verification](PERFORMANCE.md)
+**An immersive 3D cricket match centre, powered by an edge-native real-time event engine and grounded AI.**
 
-Open the stadium without signing in. Create a fan account for predictions and chat. The public service runs on Workers Free, one SQLite-backed Durable Object and Workers AI. [Setup, recovery and quota estimates](WORKERS.md) cover this deployment and local emulation. The Node, PostgreSQL and Redis instructions below describe the alternative profile.
+[**Watch the live match**](https://krikbuzz-live.krikbuzz-stadium.workers.dev) · [Technical walkthrough](WALKTHROUGH.md) · [Architecture](ARCHITECTURE.md) · [Performance evidence](PERFORMANCE.md)
 
-Coastal Wolves meet Metro Falcons at Meridian Oval. Watch the simulated T20 without an account, rotate the 3D broadcast, select a delivery for replay, or follow the chase from the lightweight field view. Every cycle gets a new match number. The delivery cursor continues across cycles.
+Krikbuzz Live brings a continuously running simulated T20 match to the browser. Watch Coastal Wolves and Metro Falcons at Meridian Oval, explore the interactive 3D stadium, replay deliveries, predict the next over and ask questions about the match. No account is required to watch.
 
-![Desktop stadium and commentary on Workers Free](docs/live-1440.png)
+The live deployment runs on Cloudflare Workers Free, using a SQLite-backed Durable Object, hibernation-compatible WebSockets and Workers AI. **The scoreboard is updated independently of rendering and AI inference.**
 
-[Two-minute walkthrough](WALKTHROUGH.md) · [Mobile screenshot](docs/live-390.png) · [Architecture and API](ARCHITECTURE.md) · [Acceptance matrix](ACCEPTANCE.md) · [Test evidence](PERFORMANCE.md) · [AI usage](AI_USAGE_LOG.md)
+![Krikbuzz Live — production desktop stadium, live score and commentary](docs/live-1440.png)
 
-## Verified scope
+[Desktop](docs/live-1440.png) · [Tablet](docs/live-820.png) · [Mobile](docs/live-390.png)
 
-[The feature matrix](ACCEPTANCE.md) separates public results, local checks and unavailable features. The live feed covers every ball with a factual line. Granite supplies selected validated lines. [The batching study](WORKERS.md#commentary-coverage-study) explains the limits. Wicket push is unavailable on the public Worker. The 50-client Linux run met the one-second target. Two Windows runs recorded outliers.
+## Engineering highlights
 
-## Run the alternative Node profile locally
+These are **measured results**, not theoretical scalability claims. The production observations and independent load-test methodology are documented in [PERFORMANCE.md](PERFORMANCE.md).
 
-Use Node 24.16 or a newer Node 24 release and npm. The server executes TypeScript directly and serves the Vite build on the same origin.
+| Measurement | Verified result |
+|---|---:|
+| Concurrent production WebSocket clients | 50 |
+| Live events received in the independent Ubuntu run | 1,250 |
+| Median / p95 / maximum delivery latency | 111.5 / 125.5 / 284.5 ms |
+| Missing or duplicate events in that run | 0 |
+| Missed deliveries recovered after reconnect | 100 |
+| Consecutive production deliveries observed | 2,883 across 13 cycles |
+| Average / maximum delivery interval in that window | 2.401 / 2.447 s |
+| Deployment expenditure at release | ₹0 |
+
+The independent Ubuntu run met the one-second delivery target; two calibrated Windows runs recorded six outliers across 2,500 additional samples. These observations do not guarantee universal sub-second latency or future alarm timing. [Independent CI load-test evidence](https://github.com/thisisjeevan/krikbuzz-live/actions/runs/52120906714/job/161165303730) · [Submission acceptance matrix](ACCEPTANCE.md)
+
+## The matchday experience
+
+| Module | What it does |
+|---|---|
+| **Live Stadium** | Interactive, original procedural 3D venue; broadcast, tactical and lightweight views; live shot animation and historical delivery replay. |
+| **Live Match Engine** | Continuously progressing demo, persistent sequence numbers, legal-ball scorekeeping, run rates, scorecards and match-cycle transitions. |
+| **Vision** | Explore historical match states, runs per over, wickets, partnerships, chase equations and a simulated shot wagon wheel. |
+| **Prediction Arena** | Predict the next unstarted over using the required three buckets; server-side locks, uniqueness, points, rankings and personal history. |
+| **Ask the Match** | Grounded statistical Q&A with delivery evidence. The model classifies intent; trusted application logic computes the answer. |
+| **Fan Zone** | Persistent, rate-limited, AI-moderated realtime chat. |
+| **Offline and recovery** | Last-known public scorecard offline, reconnect catch-up and ordered replay from the last applied sequence. |
+
+**AI policy:** Every delivery receives factual engine commentary; selected deliveries additionally receive validated AI wording from IBM Granite. Model-generated commentary for every ball is **not** enabled on the public deployment. The [commentary coverage study](WORKERS.md#commentary-coverage-study) explains the reliability and free-tier trade-offs.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Fan["Browser / React + Three.js"]
+    Assets["Workers Static Assets"]
+    Gateway["Cloudflare Worker"]
+    Room["MatchRoom Durable Object"]
+    Alarm["Durable alarm / guarded timer"]
+    DB[("SQLite event log + accounts")]
+    AI["Workers AI / Granite"]
+
+    Fan -->|"UI assets"| Assets
+    Fan <-->|"HTTPS API / WSS"| Gateway
+    Gateway <-->|"Route by match ID"| Room
+    Alarm -->|"Simulate next delivery"| Room
+    Room <-->|"Commit and replay"| DB
+    Room -->|"Async commentary / Q&A / moderation"| AI
+    AI -->|"Validated result"| Room
+```
+
+**Delivery path:** simulator → durable SQL commit → WebSocket fan-out → scoreboard and 3D animation. AI commentary runs outside the critical ball-publication path.
+
+- **Single authoritative sequencer:** MatchRoom serializes delivery generation and prediction settlement. Sequence numbers remain monotonically increasing across match cycles.
+- **Durable replay:** the client persists its cursor; the server returns ordered batches and a live marker after catch-up. Checkpoints every 32 deliveries bound state reconstruction work.
+- **Prediction integrity:** a unique key spanning cycle, innings, over and fan prevents duplicate submissions; the first delivery locks the over. Points are settled transactionally.
+- **Grounded intelligence:** intent classification never grants arbitrary database access. Numerical answers are derived from committed match facts, with evidence ranges and conservative fallbacks.
+- **Free-tier controls:** compact storage, durable AI budgets, bounded reads and request limits reduce resource usage. Quota exhaustion can still interrupt service.
+
+See [ARCHITECTURE.md](ARCHITECTURE.md) for wire formats, the data model, security boundaries and trade-offs. [WALKTHROUGH.md](WALKTHROUGH.md) explains reconnects, prediction concurrency and the proposed architecture for 100,000 spectators; that scale is design-only, not benchmarked.
+
+### Technology
+
+| Layer | Public deployment | Alternative profile |
+|---|---|---|
+| Frontend | React, TypeScript, Vite, CSS | Same shared frontend |
+| 3D visualization | Three.js, React Three Fiber, Drei | Same shared scene |
+| API | Cloudflare Workers | Node.js, Express |
+| Storage | SQLite-backed Durable Object | PostgreSQL or local SQLite |
+| Realtime | Native WSS, Durable Object replay | Native WebSockets, Redis pub/sub |
+| AI | Workers AI, IBM Granite | Groq (optional) |
+| Quality | Node tests, Playwright, Miniflare, GitHub Actions | Same core tests plus Docker cluster checks |
+
+The two profiles use the shared scoring reducer and contracts, but maintain **separate data and simulators**. Do not configure them as replicas of the same live match.
+
+## Quick start
+
+**Requirements:** Node.js 24.16 or a newer Node 24 release, npm and Git. No paid service or remote AI key is needed for local Workers emulation.
+
+### 1. Cloudflare Workers profile (recommended)
+
+```sh
+git clone https://github.com/thisisjeevan/krikbuzz-live.git
+cd krikbuzz-live
+npm ci
+```
+
+If `.dev.vars` does not exist, create separate local authentication secrets. This command refuses to overwrite an existing file and prints no secrets:
+
+```sh
+node -e "const fs=require('node:fs'),crypto=require('node:crypto');fs.writeFileSync('.dev.vars',['JWT_SECRET','PASSWORD_PEPPER'].map(k=>k+'='+crypto.randomBytes(32).toString('hex')).join('\n'),{flag:'wx',mode:384})"
+```
+
+```sh
+npm run build
+npm run edge:check
+npm run edge:dev
+```
+
+Open [http://127.0.0.1:8787](http://127.0.0.1:8787). Load the match or request `/api/health` once to initialize the first alarm. Keep the emulator running.
+
+Local emulation has no remote inference binding: it uses deterministic commentary, computed statistical answers and conservative moderation. Data is persisted under `.wrangler`. Keep `.dev.vars` private and preserve the same secrets across restarts.
+
+See [WORKERS.md](WORKERS.md) for the full setup, deployment, storage, budgets and recovery runbook.
+
+### 2. Alternative Node profile
 
 ```sh
 npm ci
@@ -24,73 +126,116 @@ npm run build
 npm start
 ```
 
-Open [the match centre](http://127.0.0.1:3000). Rebuild after changing the client. Without DATABASE_URL the development server creates demo.sqlite in the working directory. SQL migration 001 runs on startup. Local data survives restarts. Without a JWT secret, development sessions expire on restart.
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000). Without `DATABASE_URL`, Node creates `demo.sqlite` locally and applies the repeatable migration on startup. Without a configured JWT secret, development sessions expire when the server restarts.
 
-**Accounts.** No preloaded fans, passwords or common admin credentials. Select Log in → Create account, choose a unique 2–24 character display name, enter an email and use an 8–128 character password. Test fixtures create disposable accounts. For administrative testing, register an account you control first. With trusted shell access to the same database, run `node server/admin.ts your-email@example.com admin`. In Compose use `docker compose exec app node server/admin.ts your-email@example.com admin`. Replace admin with fan to revoke access. Refresh the page to see the admin button in your profile. It advances one delivery without pausing the clock.
-
-## Use the match centre
-
-- **Live Match** shows the current score even during replay. Drag to orbit, zoom to inspect, or select Broadcast → Tactical or Lightweight. Pick a commentary entry to revisit its post-ball score and animation. Select Go live to resume. The scorecard tab has both innings once the chase starts.
-- **Vision** explores past states with a delivery slider, over chart, wicket buttons, partnerships and a batter-filtered wagon wheel. Shot angles and distances are simulated. Select a shot to replay it.
-- **Predictions** accepts one points-only pick for the next unstarted over. The profile aggregates exact hits, streak and points across cycles. Leaderboard rank is for the current cycle. An incomplete or unopened over at innings end is void.
-- **Fan Zone** retains recent moderated messages. Without the model, try “Great shot!” or “Go Wolves!” Other text can be rejected while moderation is unavailable.
-- **Ask the Match** accepts questions such as “Who is the leading wicket-taker?”, “Compare innings”, and “What is the required run rate?” **Top scorer means the current innings.** It ranks the batting side by runs, breaking ties by fewer balls faced. In the chase, first-innings batters are excluded. Answers show a delivery range. The optional microphone uses the browser speech API. Browser speech recognition may use a remote service.
-- **Offline** keeps the last public cycle on that device after a successful visit. The browser can offer installation on HTTPS or localhost. Only the Node profile supports wicket subscriptions with opt-in and server keys.
-
-## PostgreSQL and Redis
-
-Copy .env.example to .env and set JWT_SECRET and POSTGRES_PASSWORD to separate random values. Generate each with `node -p "require('node:crypto').randomBytes(32).toString('hex')"`. Hex avoids URL escaping in Compose. Keep .env private.
+For the PostgreSQL and Redis cluster, copy [`.env.example`](.env.example) to `.env`, set separate random values for `JWT_SECRET` and `POSTGRES_PASSWORD`, then run:
 
 ```sh
 docker compose --profile scale up --build -d
 docker compose ps
 ```
 
-The two instances listen on loopback ports 3100 and 3101. Both share a named PostgreSQL volume and private Redis service. Omit the profile for one server. Use `docker compose --profile scale stop` to stop the stack. Use a dedicated test stack for probes because they register fans and post test messages.
+The instances listen on loopback ports 3100 and 3101 and share a PostgreSQL volume and private Redis service. Use `docker compose --profile scale stop` to stop them. Omit the scale profile for a single server.
 
-|Setting|Purpose|
+<details>
+<summary><strong>Node environment variables and optional hosting</strong></summary>
+
+| Setting | Purpose |
 |---|---|
-|DATABASE_URL|PostgreSQL connection string. Use a private database and verified TLS for remote connections. Compose supplies the internal URL.|
-|REDIS_URL|Shared private Redis connection for immediate cross-server updates. Keep environments on separate Redis instances.|
-|JWT_SECRET|Shared random signing secret, minimum 32 characters in production.|
-|POSTGRES_PASSWORD|Compose database password. Set before creating the volume.|
-|GROQ_API_KEY, GROQ_MODEL|Optional provider key and compatible model. Default openai/gpt-oss-20b. Compose passes the key. Use a dedicated key with usage limits.|
-|VAPID_PUBLIC, VAPID_PRIVATE, VAPID_SUBJECT|Optional stable Web Push keys and contact URI such as a mailto address. Generate a pair privately with `npx web-push generate-vapid-keys`.|
-|SEED|Default 73. Use the same integer on every server.|
-|HOST, PORT|Local defaults 127.0.0.1 and 3000. The Docker image binds 0.0.0.0.|
-|SQLITE_PATH|Optional single-instance development database path. Production requires explicit durable storage.|
-|TRUST_PROXY_HOPS|Leave unset unless the app sits behind a fixed count of trusted proxies which replace incoming forwarding headers.|
+| DATABASE_URL | PostgreSQL connection string; use private networking and verified TLS for remote databases. |
+| REDIS_URL | Shared private Redis connection for cross-server fan-out. |
+| JWT_SECRET | Shared random signing secret, at least 32 characters in production. |
+| POSTGRES_PASSWORD | Compose database password, set before creating the volume. |
+| GROQ_API_KEY, GROQ_MODEL | Optional model provider; default model is openai/gpt-oss-20b. Use a dedicated key with usage limits. |
+| VAPID_PUBLIC, VAPID_PRIVATE, VAPID_SUBJECT | Optional stable Web Push keys and contact URI for the Node profile. |
+| SEED | Default 73; keep the same seed across Node replicas. |
+| HOST, PORT | Local defaults 127.0.0.1 and 3000; Docker binds 0.0.0.0. |
+| SQLITE_PATH | Optional single-instance development database path. |
+| TRUST_PROXY_HOPS | Leave unset unless a known chain of trusted proxies replaces inbound forwarding headers. |
 
-## Verification
+Generate independent secrets privately using `node -p "require('node:crypto').randomBytes(32).toString('hex')"`. Keep all credentials outside Git.
+
+The Dockerfile and Railway configuration support an optional always-on container deployment with a private PostgreSQL database and Redis. This alternative **can incur costs** and is not part of the ₹0 public deployment. Use persistent storage, enable WebSocket upgrades with an adequate idle timeout, preserve secrets across releases, disable scale-to-zero, check health and replay, and verify hosting budget before provisioning.
+
+</details>
+
+### Test accounts and roles
+
+- **Spectator:** simply open the public or local application; no account required.
+- **Fan:** use Log in → Create account with a unique 2–24 character name, email and password of 8–128 characters. No shared passwords or preloaded fan accounts are published.
+- **Admin:** no public promotion route or shared administrator credentials. Privileged simulation is tested in an isolated local fixture. For the alternative Node profile only, register an account you control and promote it through trusted local shell access using `node server/admin.ts your-email@example.com admin`. With Compose, use `docker compose exec app node server/admin.ts your-email@example.com admin`. Replace `admin` with `fan` to revoke the role.
+
+## API contract
+
+The public match ID is `demo`. Authenticated operations use a bearer token. Refer to [ARCHITECTURE.md](ARCHITECTURE.md) for full response shapes, additional routes and error handling.
+
+| Method / path | Purpose |
+|---|---|
+| GET `/api/health` | Health and current delivery sequence |
+| POST `/api/auth/signup` | Register a fan |
+| POST `/api/auth/login` | Login |
+| GET `/api/matches` | Public match snapshot |
+| GET `/api/matches/:id/balls?since=seq` | Ordered delivery history |
+| WSS `/ws?matchId=demo&since=seq` | Replay and live events |
+| POST `/api/matches/:id/predictions` | Predict `0-5`, `6-10` or `11+` runs |
+| GET `/api/matches/:id/leaderboard` | Current-cycle rankings |
+| POST `/api/matches/:id/chat` | Moderated chat |
+| POST `/api/matches/:id/ask` | Evidence-backed answer |
+| POST `/api/matches/:id/simulate` | Server-authorized admin simulation |
+
+Try questions such as **“Top scorer?”** (current innings), **“What is the required run rate?”** or **“Who is the leading wicket-taker?”**. Prediction points: exact bucket +10, adjacent bucket +3, otherwise 0; incomplete or unopened overs at innings end are void. Predictions are points-only, with no monetary wagering.
+
+## Verification and operational evidence
+
+Run against a **disposable local database** unless explicitly conducting an authorized public test:
 
 ```sh
 npm test
 npm run build
+npm run edge:check
+npm run edge:test
+npm run edge:load
 npx playwright install chromium
 npm run e2e
-node tests/cluster.ts
-npm run load
 ```
 
-The browser suite starts its own disposable server on 3094. CHROME_PATH can point to an existing Chromium executable. The cluster probe needs both Compose instances. The load probe defaults to port 3000. See [reproduction and results](PERFORMANCE.md) for two-server commands. With explicit provider authorization and GROQ_API_KEY set in the shell, run `node tests/provider.ts` in a development environment with no DATABASE_URL. This sends fictional match content to Groq and can incur usage charges. All other automated checks run without a model key when using the default test configuration.
+The isolated edge load harness starts its own local workerd instance and checks 50 sockets, ordering, cadence and reconnect. The default browser suite starts its own disposable Node server. To test the locally running Worker with Playwright, use `EDGE_TEST=1 npm run e2e` (PowerShell: `$env:EDGE_TEST='1'; npm run e2e`). See [WORKERS.md](WORKERS.md) for environment details.
 
-## Public deployment on Workers Free
+For the alternative two-server Compose profile, run `node tests/cluster.ts` and the configured `npm run load` as described in [PERFORMANCE.md](PERFORMANCE.md). The load probe uses a common delivery window and confirmed replay cursors; it distinguishes live events from replay.
 
-[Public stadium](https://krikbuzz-live.krikbuzz-stadium.workers.dev) · [Room usage](https://krikbuzz-live.krikbuzz-stadium.workers.dev/api/usage) · [Workers runbook](WORKERS.md)
+External inference probes require explicit provider authorization and can incur usage charges with a separately configured Groq account. Routine tests use local fixtures.
 
-The Free deployment targets availability through 31 January 2027 within the documented traffic budget. Uptime and three-second alarm timing are best effort. The Worker uses native Workers AI with durable daily limits. No third-party key or database subscription is needed.
+| Evidence | Details |
+|---|---|
+| [Final acceptance matrix](ACCEPTANCE.md) | Verified, partial and unavailable features |
+| [Performance report](PERFORMANCE.md) | Production and local results, latency calibration, persistence and recovery |
+| [Final submission CI](https://github.com/thisisjeevan/krikbuzz-live/actions/runs/52135288418) | Successful test workflow at submission readiness |
+| [Independent public WSS test](https://github.com/thisisjeevan/krikbuzz-live/actions/runs/52120906714/job/161165303730) | 50 concurrent clients |
 
-### Optional Node hosting instructions
+## Deployment and known limitations
 
-This separate container profile can involve hosting charges. It is outside the free deployment.
+The public service was deployed on Workers Free without a paid subscription, card registration or custom domain at release. It targets availability through **31 January 2027** within the documented traffic scenario. Uptime, 3-second scheduling and quota availability are best effort.
 
-1. Use an always-on container service with WebSocket upgrades, persistent PostgreSQL and Redis. On Railway connect this repository to a Dockerfile service, add the two databases and reference their private connection strings through DATABASE_URL and REDIS_URL. Supply JWT_SECRET in the service secret store. Set the optional AI and push variables there separately.
-2. Route a public HTTPS domain to the injected PORT, preserve Host and forward /ws upgrades with an idle timeout over 45 seconds. Keep at least one replica running, disable scale-to-zero and check the account budget and expiry cover the evaluation period. Enable daily backups. Keep credentials and database ports private.
-3. Check /api/health twice at least three seconds apart. Confirm seq increases, open the public URL in a signed-out browser, test registration and verify ordered reconnect. Repeat the 50-client probe from a time-synchronized machine. Monitor failed health checks, cursor age, disk use, model quota and WebSocket disconnects through the evaluation date.
-4. Use rolling releases against the same database. Restore the previous image if health fails. Back up before applying any future schema change. The current repeatable migration only creates missing objects.
+[Live application](https://krikbuzz-live.krikbuzz-stadium.workers.dev) · [Health](https://krikbuzz-live.krikbuzz-stadium.workers.dev/api/health) · [Room usage](https://krikbuzz-live.krikbuzz-stadium.workers.dev/api/usage) · [Quota estimates and runbook](WORKERS.md)
 
-## Scope and limitations
+- Every ball has factual commentary, but model-generated wording is reserved for selected events. Full per-ball AI coverage is unavailable in the public Free profile.
+- Two public Windows load runs recorded six sub-second-target breaches; no universal latency guarantee is claimed.
+- Production wicket push is unavailable. The Node profile supports VAPID; the browser notification check used a synthetic push, not verified provider delivery.
+- PWA offline reload and catch-up were tested. Physical microphone, installed-app behavior, extreme slow-client scenarios, and 100,000 spectators remain unverified.
+- The simulator uses fictional teams and simplified T20 rules (bowled wickets and single-run extras; no rain rules, super overs, run-outs, byes or bat runs on no-balls). The stadium and shot coordinates are simulated, not real tracking data.
+- No password-reset, account-verification or abuse-review console is implemented.
+- The external grader and uninterrupted availability through the evaluation date cannot be guaranteed.
 
-The API follows the two supplied directives. No external grader schema was provided. The simulator models one match with alternating innings, a fixed five-bowler rotation, bowled wickets and single-run extras. It omits byes, run-outs, super overs, rain rules and bat runs on a no-ball. The stadium uses original procedural geometry and stylized movement. It is not measured ball tracking. The separate 3D chunk is about 261 kB gzipped.
+## Project documentation
 
-Production uses Workers AI. The alternative Groq integration was tested with a small live sample. The default local app uses deterministic commentary, statistics and conservative chat filters without a key. Three recap facts come from the reducer and the model can order them. Speech hardware, an actual remote push delivery, OS installation and large-scale Internet performance remain unverified. The service worker test uses a synthetic push. There is no password reset, account verification or abuse review console. Check account quotas before increasing traffic or retention.
+| Document | Contents |
+|---|---|
+| [ARCHITECTURE.md](ARCHITECTURE.md) | System design, data model, API, security and trade-offs |
+| [WORKERS.md](WORKERS.md) | Edge setup, release workflow, daily quota model and batching study |
+| [WALKTHROUGH.md](WALKTHROUGH.md) | Two-minute technical demo and scaling discussion |
+| [ACCEPTANCE.md](ACCEPTANCE.md) | Transparent feature and contract status |
+| [PERFORMANCE.md](PERFORMANCE.md) | Reproducible measurements and evidence |
+| [AI_USAGE_LOG.md](AI_USAGE_LOG.md) | AI-assisted implementation, decisions and verification history |
+| [`.env.example`](.env.example) | Alternative profile configuration template |
+
+Krikbuzz Live was developed for the AccioJob AI Open Full Stack Developer challenge. AI assistance and its role in implementing and testing the project are disclosed in the AI usage log.
