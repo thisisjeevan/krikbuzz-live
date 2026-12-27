@@ -175,7 +175,8 @@ try {
   assert.equal((await call('test/comment')).source, 'Match engine')
   assert.equal((await call(root + 'ask', { question: 'Current score?' })).source, 'Match engine')
   const mark = await call('health')
-  await pause(8500)
+  // Expire the 10-second chat window before testing post-restart fallback moderation.
+  await pause(10500)
   const end = await call('health')
   assert.ok(end.seq >= mark.seq + 3)
   const before = (await call(root + 'balls')).balls
