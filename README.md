@@ -70,9 +70,15 @@ npm run load
 
 The browser suite starts its own disposable server on 3094. CHROME_PATH can point to an existing Chromium executable. The cluster probe needs both Compose instances. The load probe defaults to port 3000. See [reproduction and results](PERFORMANCE.md) for two-server commands. With explicit provider authorization and GROQ_API_KEY set in the shell, run `node tests/provider.ts` in a development environment with no DATABASE_URL. This sends fictional match content to Groq and can incur usage charges. All other automated checks run without a model key when using the default test configuration.
 
-## Public deployment
+## Public deployment on Workers Free
 
-**Status** — local and Docker deployments verified. No public application URL or guaranteed uptime through 31 January 2027. The repository includes a Dockerfile, railway.json deployment configuration and a GitHub Actions workflow.
+[Public stadium](https://krikbuzz-live.krikbuzz-stadium.workers.dev) · [Room usage](https://krikbuzz-live.krikbuzz-stadium.workers.dev/api/usage) · [Workers runbook](WORKERS.md)
+
+The Free deployment targets availability through 31 January 2027 within the documented traffic budget. Uptime and three-second alarm timing are best effort. The Worker uses native Workers AI with durable daily limits. No third-party key or database subscription is needed.
+
+### Optional Node hosting instructions
+
+This separate container profile can involve hosting charges. It is outside the free deployment.
 
 1. Use an always-on container service with WebSocket upgrades, persistent PostgreSQL and Redis. On Railway connect this repository to a Dockerfile service, add the two databases and reference their private connection strings through DATABASE_URL and REDIS_URL. Supply JWT_SECRET in the service secret store. Set the optional AI and push variables there separately.
 2. Route a public HTTPS domain to the injected PORT, preserve Host and forward /ws upgrades with an idle timeout over 45 seconds. Keep at least one replica running, disable scale-to-zero and check the account budget and expiry cover the evaluation period. Enable daily backups. Keep credentials and database ports private.
@@ -83,4 +89,4 @@ The browser suite starts its own disposable server on 3094. CHROME_PATH can poin
 
 The API follows the two supplied directives. No external grader schema was provided. The simulator models one match with alternating innings, a fixed five-bowler rotation, bowled wickets and single-run extras. It omits byes, run-outs, super overs, rain rules and bat runs on a no-ball. The stadium uses original procedural geometry and stylized movement. It is not measured ball tracking. The separate 3D chunk is about 261 kB gzipped.
 
-Groq integration was tested with a small live sample. The default local app uses deterministic commentary, statistics and conservative chat filters without a key. Three recap facts come from the reducer and the model can order them. Speech hardware, an actual remote push delivery, OS installation and large-scale Internet performance remain unverified. The service worker test uses a synthetic push. There is no password reset, account verification or abuse review console. Budget for ongoing storage and moderation before public operation.
+Groq integration was tested with a small live sample. The default local app uses deterministic commentary, statistics and conservative chat filters without a key. Three recap facts come from the reducer and the model can order them. Speech hardware, an actual remote push delivery, OS installation and large-scale Internet performance remain unverified. The service worker test uses a synthetic push. There is no password reset, account verification or abuse review console. Check account quotas before increasing traffic or retention.

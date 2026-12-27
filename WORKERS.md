@@ -68,6 +68,25 @@ AI calls debit the durable counter before inference. The first delivery, innings
 
 [Durable Object pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/) · [Storage and runtime limits](https://developers.cloudflare.com/durable-objects/platform/limits/) · [Alarm semantics](https://developers.cloudflare.com/durable-objects/api/alarms/) · [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) · [Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/) · [Granite model](https://developers.cloudflare.com/workers-ai/models/granite-4.0-h-micro/)
 
+## Production operations
+
+The live script is krikbuzz-live, the SQLite class is MatchRoom and the room name is demo. Keep both names and the v1 migration stable across releases. Cloudflare restarts the object on demand or for a pending alarm. There is no required browser session or paid scheduler. The public hostname has no configured end date. The target through 31 January 2027 is best effort. The [workers.dev guidance](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/) describes this as hobby hosting. Quotas, late alarms, outages and changes to the Free offering or AI catalog can affect availability.
+
+For an authorized update, check account subscriptions, UTC usage and storage, then run the build, edge checks and a dry run with the production config. Use the existing secret bindings. Do not regenerate the signing key or pepper on a routine deploy. The first release supplied independent random secrets using Wrangler's secrets-file option from a transient ignored file. Disk debug logs should stay disabled for credential operations. Never put a secret in a Vite variable, argument, wrangler file or test report.
+
+```powershell
+$env:WRANGLER_WRITE_LOGS='false'
+npm run build
+npm run edge:check
+npm run edge:test
+npm run edge:load
+npx wrangler deploy -c wrangler.production.jsonc --dry-run
+```
+
+The update command after approval is the last command without the dry-run flag. A push only runs CI. For a failed rollout, redeploy the last compatible code with the same namespace and secrets. Check /api/health for increasing seq and compare /api/usage with account analytics. The latter may be delayed. Do not start a duplicate simulator. Worker error logs omit request details. No external uptime or alert service is configured.
+
+To reproduce browser and WSS checks against the public release, set EDGE_TEST=1 and EDGE_URL to the HTTPS origin for npm run e2e. Set BASE to the same origin and BALLS=25 for npm run load. The separate node tests/production.ts probe uses EDGE_URL and writes a persistent fan, pick and chat message. Reserve quota and use it only with explicit permission.
+
 ## Verification commands
 
 Run `npm test` and `npm run edge:test` for unit and isolated workerd integration tests. The latter creates a disposable directory under .local and restarts Miniflare on the same disk. It checks role enforcement, rate windows, settlement, AI fixtures, duplicate alarms, history reconstruction, ordered socket replay and an additional 10,000-row SQLite growth sample.

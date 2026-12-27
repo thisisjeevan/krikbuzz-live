@@ -39,3 +39,20 @@ jobs:
           done
           node tests/cluster.ts
           BASE=http://127.0.0.1:3100,http://127.0.0.1:3101 npm run load
+  public-load:
+    # Only an explicit opt-in on this public repository's main branch can spend room quota.
+    if: github.event_name == 'push' && github.repository == 'thisisjeevan/krikbuzz-live' && github.event.repository.private == false && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[public-load]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Verify 50 public WSS clients and replay
+        env:
+          BASE: https://krikbuzz-live.krikbuzz-stadium.workers.dev
+          BALLS: '25'
+        run: npm run load
