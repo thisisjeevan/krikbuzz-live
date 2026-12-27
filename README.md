@@ -1,7 +1,8 @@
 # Krikbuzz Live
 
-**Local Workers profile.** [Workers setup, test evidence and quota projections](WORKERS.md) describe the SQLite-backed Durable Object simulator. Use `npm run edge:dev` after the build and secret setup. This profile is restricted to local verification. The Node, PostgreSQL and Redis instructions below remain available as the alternative deployment profile.
+[**Watch the live match**](https://krikbuzz-live.krikbuzz-stadium.workers.dev) · [Health](https://krikbuzz-live.krikbuzz-stadium.workers.dev/api/health) · [Public verification](PERFORMANCE.md)
 
+Open the stadium without signing in. Create a fan account for predictions and chat. The public service runs on Workers Free, one SQLite-backed Durable Object and Workers AI. [Setup, recovery and quota estimates](WORKERS.md) cover this deployment and local emulation. The Node, PostgreSQL and Redis instructions below describe the alternative profile.
 
 Coastal Wolves meet Metro Falcons at Meridian Oval. Watch the simulated T20 without an account, rotate the 3D broadcast, select a delivery for replay, or follow the chase from the lightweight field view. Every cycle gets a new match number. The delivery cursor continues across cycles.
 

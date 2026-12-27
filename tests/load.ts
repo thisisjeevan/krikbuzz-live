@@ -5,6 +5,23 @@ const urls = (process.env.BASE || 'http://127.0.0.1:3000').split(',')
 const n = Number(process.env.BALLS || 10)
 assert.ok(Number.isSafeInteger(n) && n >= 2)
 const health = async () => (await (await fetch(urls[0] + '/api/health')).json()).seq as number
+// Public origins and the runner have independent wall clocks. A timestamp from
+// the same room must lie between request send and receive. Use minimum RTT.
+async function calibrate() {
+  if (!urls[0].startsWith('https:')) return { offset: 0, rtt: 0 }
+  const samples = []
+  for (let i = 0; i < 6; i++) {
+    const sent = Date.now()
+    const r = await fetch(urls[0] + '/api/health', { cache: 'no-store' })
+    assert.ok(r.ok)
+    const { serverTime } = await r.json()
+    const received = Date.now()
+    assert.ok(Number.isFinite(serverTime))
+    samples.push({ offset: (sent + received) / 2 - serverTime, rtt: received - sent })
+  }
+  return samples.sort((a, b) => a.rtt - b.rtt)[0]
+}
+const before = await calibrate()
 const initial = await health()
 const timeout = setTimeout(
   () => {
@@ -81,7 +98,12 @@ while ((await health()) < start + n + 2) await delay(150)
 const waitMs = Date.now() - disconnected
 await Promise.all(clients.map((c) => connect(c, true)))
 clearTimeout(timeout)
+const after = await calibrate()
 lat.sort((a, b) => a - b)
+const rawMax = lat.at(-1)!
+const offset = (before.offset + after.offset) / 2
+const uncertainty = (Math.max(before.rtt, after.rtt) + Math.abs(before.offset - after.offset)) / 2
+for (let i = 0; i < lat.length; i++) lat[i] -= offset
 const stamps = [...times.entries()].sort((a, b) => a[0] - b[0]).map((t) => t[1])
 const intervals = stamps.slice(1).map((v, i) => v - stamps[i])
 console.log(
@@ -90,6 +112,10 @@ console.log(
     start,
     clients: clients.length,
     samples: lat.length,
+    before,
+    after,
+    rawMax,
+    uncertainty,
     p50: lat[Math.ceil(0.5 * lat.length) - 1],
     p95: lat[Math.ceil(0.95 * lat.length) - 1],
     max: lat.at(-1),
@@ -105,7 +131,8 @@ console.log(
 assert.equal(lat.length, clients.length * n)
 assert.equal(gaps + duplicates, 0)
 assert.ok(recovered >= 100)
-assert.ok(lat.at(-1)! <= 1000)
+assert.ok(lat[0] >= -uncertainty)
+assert.ok(lat.at(-1)! + uncertainty <= 1000)
 assert.ok(
   intervals.every((ms) => ms <= 3000),
   'Delivery gap over three seconds',

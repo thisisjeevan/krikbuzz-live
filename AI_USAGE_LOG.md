@@ -23,3 +23,7 @@ Codex was asked to implement and test both Krikbuzz Live directives. It authored
 10. Full Chromium passed in CI. Docker exposed the app port before Node was ready, causing a reset on the first health probe. Added bounded startup retries and separated the cluster job from browser verification.
 
 11. Added a local Cloudflare Workers profile, compact checkpoint storage and per-purpose AI budgets. Shared the scoring and grounded answer logic across runtimes. Tested local workerd restart, provider fixtures, offline reload and 50 sockets. Recorded initial timing failures and the timer-assisted correction in WORKERS.md. No Cloudflare login, hosted resource, production AI request or public deployment was used for this evaluation.
+
+12. Verified the Free account and model catalog on 27 December 2026. Replaced unavailable Llama 3.2 3B with IBM Granite 4.0 H Micro. Eight direct inference calls with simulated match data consumed 2.45156 neurons. The first four exposed an unexpected choices array. Repeating the cases with the corrected parser verified factual commentary, score classification and both moderation outcomes. Integration fixtures cover both response formats.
+
+13. Added production bindings, a read budget, persisted token totals and public verification probes. Separated browser tests that stay signed out from the opt-in test that creates one fan. Corrected a CI timing assumption after a fast runner restarted within the persisted ten-second chat limit. See PERFORMANCE.md for production usage.

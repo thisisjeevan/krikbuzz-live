@@ -123,14 +123,22 @@ export async function answerWith(question: string, model: Model, snapshot: () =>
   const guess = await model(
     'Classify only current cricket stats questions. Return {"intent":"unknown"} or one intent in ' +
       Object.keys(intents).join(',') +
-      '.',
+      '. Use top for the leading batter or top scorer, best for the highest-scoring over and rate for run rate.',
     { question },
   )
-  if (guess?.intent === 'unknown') return refuse
+  // The model can confuse a leading batter with the highest-scoring over.
+  // Pin the three built-in questions to their exact statistic.
+  const exact = new Map([
+    ['top scorer', 'top'],
+    ['run rate', 'rate'],
+    ['best over', 'best'],
+  ]).get(question.trim().toLowerCase().replace(/\?$/, ''))
+  if (!exact && guess?.intent === 'unknown') return refuse
   const intent =
-    typeof guess?.intent === 'string' && Object.hasOwn(intents, guess.intent)
+    exact ??
+    (typeof guess?.intent === 'string' && Object.hasOwn(intents, guess.intent)
       ? guess.intent
-      : Object.keys(intents).find((k) => intents[k].test(question))
+      : Object.keys(intents).find((k) => intents[k].test(question)))
   if (!intent) return refuse
   const events = await snapshot()
   if (!events.length) return refuse

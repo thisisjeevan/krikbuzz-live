@@ -1,7 +1,14 @@
 # System design
 
-The [Workers profile](WORKERS.md) uses the same React client, scoring reducer, normalization, moderation, and analyst with a SQLite-backed Durable Object. This page documents the alternative Node deployment.
+## Production on Cloudflare
 
+The [public app](https://krikbuzz-live.krikbuzz-stadium.workers.dev) serves Vite assets directly from Cloudflare. The Worker accepts same-origin API requests and WSS upgrades. It routes all match traffic to one named SQLite Durable Object. The object authenticates fans, validates roles, allocates prediction windows, moderates chat and serializes the simulation. Password and signing secrets are separate Worker secrets. Production has no public admin provisioning endpoint.
+
+A durable alarm drives play even with zero connections. A guarded local deadline assists active sockets. After eviction the room decodes the most recent checkpoint and up to 31 more deliveries. Durable chat, predictions, accounts and daily reservations survive runtime replacement. Reconnecting sockets request ordered batches from their cursor. No Redis channel is needed within this single room.
+
+Granite selects commentary, classifies questions and reviews chat. Only validated phrases and SQL-backed stats reach the match feed. The object records aggregate usage and enforces daily limits. Worker logs omit automatic invocation details. [Operational limits and recovery](WORKERS.md) describe the capacity assumptions.
+
+## Alternative Node deployment
 
 ```mermaid
 flowchart LR

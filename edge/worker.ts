@@ -293,7 +293,14 @@ export class MatchRoom extends DurableObject<Env> {
         if (path === '/api/health') {
           const ok = seq > 0 && Date.now() - ts <= interval * 3
           return json(
-            { ok, status: ok ? 'ok' : 'stale', seq, due: ts + interval, backend: 'durable-sqlite' },
+            {
+              ok,
+              status: ok ? 'ok' : 'stale',
+              seq,
+              serverTime: Date.now(),
+              due: ts + interval,
+              backend: 'durable-sqlite',
+            },
             ok ? 200 : 503,
           )
         }

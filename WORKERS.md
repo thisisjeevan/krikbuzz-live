@@ -1,6 +1,8 @@
-# Local Workers Free evaluation
+# Krikbuzz Live on Workers Free
 
-This is a separate deployment profile for the same React and Three.js client. It is local only. There is no Cloudflare account connected, public route, preview deployment, provider key, paid plan, or remote AI binding in this configuration. The original PostgreSQL and Redis profile remains available through Compose. Do not run the Node server and the edge simulator as replicas of one match. Each profile owns its own log and user records.
+[Watch the demo](https://krikbuzz-live.krikbuzz-stadium.workers.dev) · [Health](https://krikbuzz-live.krikbuzz-stadium.workers.dev/api/health) · [Today’s room usage](https://krikbuzz-live.krikbuzz-stadium.workers.dev/api/usage)
+
+The production profile in wrangler.production.jsonc serves the compiled React and Three.js client on workers.dev with HTTPS, same-origin WSS, SQLite-backed MatchRoom and the Workers AI binding. The separate wrangler.jsonc configuration keeps development on loopback with no inference binding. The original PostgreSQL and Redis profile remains available through Compose. Do not run the Node server and the edge simulator as replicas of one match. Each profile owns its own log and user records.
 
 ## Start a local match
 
@@ -20,34 +22,51 @@ Open [the local Worker](http://127.0.0.1:8787). Visit /api/health or load the ma
 
 ## Design
 
-- Static assets come from the Vite dist directory. /api/* and /ws go to one named MatchRoom Durable Object. The outer Worker rejects cross-origin requests. Workers.dev and preview URLs are disabled. There is no deployment automation for the edge profile.
+- Static assets come from the Vite dist directory. /api/* and /ws go to one named MatchRoom Durable Object. The outer Worker rejects cross-origin requests. Production enables workers.dev and disables preview URLs. The local profile disables both. GitHub Actions performs tests only.
 - A 2,400 ms delivery deadline advances the existing seeded T20 reducer. Its SQL transaction inserts the next sequence, records cycle boundaries and settles pending picks. It schedules the next alarm and awaits storage synchronization before sending the score. With sockets open a single in-memory timer targets the deadline and the persisted alarm is set 150 ms later. Both enter the same concurrency gate. The timer checks the expected sequence and has no authority to advance an already completed slot. With no viewers, only the alarm is renewed. A process restart discards the local timer and the stored alarm remains available. The timestamp guard rejects an early duplicate invocation. A stale health check tries to repair a missing alarm. It does not insert artificial balls to fill downtime.
 - Each delivery stores its timestamp, outcome, exact SQLite REAL shot coordinates and integer primary key. Every 32nd row starting at sequence 1 includes the full **pre-delivery** state. Reads seek to that checkpoint and replay at most 31 additional rows. The in-memory head is reconstructed from persisted events. v1 depends on the current reducer, rosters and deterministic fallback text. Preserve these semantics or version the decoder before changing them. No pre-existing PostgreSQL data is automatically migrated.
 - Hibernation-compatible WebSockets carry ball, commentary, chat and ranking frames. Replay reads up to 128 deliveries per pass. While behind, socket attachments retain the cursor and each subsequent alarm sends another ordered batch. A live marker follows catch-up. This bounds per-pass work, but very old cursors can take time and consume read quota. New viewers bootstrap just the current cycle. An open edge chat does not poll every 12 seconds. Profiles refresh on actual settlement, cycle changes and reconnects.
-- Signup always creates a fan. The edge profile uses independent local password and token secrets, Web Crypto HMAC, per-user salts and six domain-separated PBKDF2 stages. This verifier is specific to this profile. JWTs are HS256 with a 24-hour lifetime. Authorization rechecks the role in SQLite. No public promotion route exists. The integration test bundles an isolated fixture subclass that is never imported by the Worker.
-- The same constrained analyst and moderation rules serve both profiles. The Worker has no remote AI binding by default. It computes answers locally, labels engine commentary, generates three recap facts and accepts only the conservative safe vocabulary when the provider is absent. Tests use controlled model replies. Wicket subscriptions remain a Node-only feature. The browser notification test uses a synthetic push event.
+- Signup always creates a fan. The edge profile uses independent password and token secrets, Web Crypto HMAC, per-user salts and six domain-separated PBKDF2 stages. This verifier is specific to this profile. JWTs are HS256 with a 24-hour lifetime. Authorization rechecks the role in SQLite. No public promotion route exists. The integration test bundles an isolated fixture subclass that is never imported by the Worker.
+- The same constrained analyst and moderation rules serve both profiles. Production uses Granite. Local development has no remote AI binding. It computes answers locally, labels engine commentary, generates three recap facts and accepts only the conservative safe vocabulary when the provider is absent. Tests use controlled model replies. Wicket subscriptions remain a Node-only feature. The browser notification test uses a synthetic push event.
 
-## Resource projections
+## Free plan and operating budget
 
-Cloudflare's published limits are shared by the account. They are **not** a reading of a particular account. The production decision remains blocked. An authenticated Free-plan review would need to check other Workers, Durable Objects, AI consumption, account usage resets and headroom before enabling any route. No credit card or billing setup is part of this local workflow.
+On 27 December 2026 the account subscriptions API showed no subscriptions. Cloudflare grants [Workers Free by default](https://developers.cloudflare.com/workers/platform/pricing/). Before deployment there were no Workers, Pages projects or Durable Object namespaces. Account GraphQL returned no current UTC day Worker, Durable Object or inference activity before preflight. After the eight REST inference checks it showed 984 input tokens, 92 output tokens and 2.45156 neurons. The model catalog listed Granite 4.0 H Micro. The old Llama 3.2 3B model was unavailable. No paid gateway, automatic upgrade, credit package, card or custom domain is required.
 
-|Dimension|Published Free allowance|Projected use for one match|
-|---|---|---|
-|Worker requests|100,000/day|Dynamic HTTP requests and WebSocket upgrades. Static assets are served separately. Traffic dependent.|
-|Durable Object requests|100,000/day|Up to about 36,000 normal alarm invocations at nominal cadence, plus dynamic requests and incoming WS traffic. Outgoing frames are not charged as requests.|
-|Duration|13,000 GB-s/day|11,059.2 GB-s if continuously active for 24 hours at the documented 0.128 GB allocation. Approximately 15% spare before other usage.|
-|SQLite writes|100,000 rows/day|36,000 event inserts and 36,000 alarm writes, plus cycle markers, counters, user activity, secondary indexes, retries and settlements.|
-|SQLite reads|5 million rows/day|Traffic dependent. 1,000 cold opens at 250 deliveries plus at most 31 preceding rows each would read around 281,000 event rows. Replays and analytics add to this.|
-|SQLite storage|5 GB/account|36 days at 2.4 seconds gives 1,296,000 rows. Estimated delivery storage is about 107 MiB, before other tables and operating overhead.|
-|Workers AI|10,000 neurons/day|Zero remote usage locally. If enabled later, at most 760 calls per UTC day for this single room.|
+### One-room daily planning scenario
 
-A typical scenario with 1,000 sessions each making six dynamic requests, a WebSocket connection and one reconnect would add 8,000 requests to the 36,000 alarms. This is a planning example, not a forecast or a hard account cap. Request spikes, large historical replay ranges and competing account traffic can exhaust Free quotas. The room does not control unrelated projects.
+These are estimates for a full UTC day. Cloudflare applies the quotas across the account. The scenario includes 1,000 sessions, each with six dynamic reads, a WebSocket upgrade and one reconnect. Add 3,050 writes via the HTTP API at its configured operation caps. Static assets bypass the Worker. Requests rejected by the app still count.
 
-The room reserves daily slots before writes. Caps cover 400 authentication attempts, 600 questions, 1,000 prediction attempts, 1,000 chat attempts and 50 admin advances. Excess attempts receive HTTP 429. A conservative planning allocation for those operations is about 15,000 extra writes per day including quota counters, limits, indexes, AI reservations, derived results and cycle markers. These are estimates. No provider billing counters were read.
+|Dimension|Free allowance|Scenario and margin|
+|---|---:|---|
+|Worker requests|100,000/day|11,050 including both upgrades per session. 88,950 left.|
+|Durable Object requests|100,000/day|11,050 forwarded + up to 36,000 regular alarms + 1,000 retry allowance = 48,050. Incoming application messages add one request per 20. The stream is read-only. Outgoing frames are free.|
+|Active duration|13,000 GB-s/day|One room at 0.128 GB for 86,400 seconds gives 11,059.2 GB-s, leaving 1,940.8 even without hibernation. Concurrent viewers share that room.|
+|CPU|10 ms per Free Worker invocation|The router checks origins and forwards traffic. At the limit, 11,050 invocations represent 110.5 CPU seconds. The Durable Object has a separate documented 30-second default per invocation.|
+|SQLite writes|100,000 rows/day|87,101 planned including retry and index allowances. 12,899 left.|
+|SQLite reads|5,000,000 rows/day|About 1,289,000 modeled. A separate application guard throttles expensive reads around 3,276,800 scanned rows.|
+|SQLite storage|1 GB per object, 5 GB total|1,296,000 nominal balls over 36 days add about 105.3 MiB. A further 200 MiB allowance covers accounts, indexes, messages, prediction history, AI text and page overhead.|
+|Workers AI|10,000 neurons/day|1,000 reserved attempts at 1,280 input and 80 output tokens each project to 2,786.4 neurons. 7,213.6 left before other account activity.|
 
-If a binding is configured separately, AI slots are charged before a call, including malformed or failed calls. They persist through restart and reset on UTC day boundaries. The maximum daily calls are 160 commentary, 280 intent and 320 moderation. Only selected sixes and innings endings are eligible for model wording. The prompt is limited to 1,024 UTF-8 bytes and output to 80 tokens. At the published Llama 3.2 3B rate, assuming 1,280 input tokens with template overhead and 80 output tokens, 760 calls project to about 6,352 neurons. This is a token estimate, not a measured quota. The model is never asked to calculate cricket statistics. No paid fallback is configured.
+The first 36,050 deliveries of the seeded reducer produced 151 cycle starts, 301 innings endings, 5,901 over or innings completions and a longest cycle of 252 balls. Later days vary. The storage allowance assumes at most 14,400 signups, 36,000 messages, 36,000 picks and 14,400 saved commentary variants in 36 days. At an illustrative 2 KiB each these consume about 197 MiB. The test database measurement only covers the compact delivery log and cycles.
 
-[Durable Object pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/) · [Storage and runtime limits](https://developers.cloudflare.com/durable-objects/platform/limits/) · [Alarm semantics](https://developers.cloudflare.com/durable-objects/api/alarms/) · [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) · [Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/)
+|Writes including indexes and counters|Rows/day|
+|---|---:|
+|36,000 scheduled and 50 forced balls, each with one insert and one setAlarm|72,100|
+|Cycle starts and 1,000 spare alarm repairs|1,151|
+|400 auth attempts with counter, rate record, user row and three indexes|2,400|
+|600 questions with counter and rate record|1,200|
+|1,000 predictions with counter, row, personal index and settlement|4,000|
+|1,000 chat attempts with counter, rate record and accepted message|3,000|
+|Admin counter for 50 advances|50|
+|1,000 AI reservations and 1,000 usage updates plus 400 saved variants|2,400|
+|Read budget reservations, up to 800 blocks|800|
+
+The read estimate includes 285k rows for cycle opens with checkpoints and bounds, 50k for reconnects, 171k for questions, 60k for chat history, 300k for 1,000 profile visits scanning 300 rows each, 100k for 1,000 leaderboard visits, 100k for automatic rankings, 100k for pick settlements, 40k for authorization and limits, 50k for counters and monitoring and 33k for 1,000 room reconstructions. Query plans and the age of each account affect scans. Profiles aggregate history. Cursor scans consume blocks of 4,096 rows reserved in SQLite. Eviction discards unused credit. A final in-flight query can exceed the block. Internal alarm work, direct SQL mutations, rejected requests and traffic outside the app prevent a hard account-wide ceiling. Heavy use can return 429 or interrupt replay. Keep a single room and recheck the dashboard before adding workloads.
+
+AI calls debit the durable counter before inference. The first delivery, innings endings and selected sixes are eligible. Daily caps are 400 commentary, 280 classifier and 320 moderation attempts. The prompt limit is 1,024 UTF-8 bytes plus template overhead. Granite is priced at 1,542 and 10,158 neurons per million input and output tokens respectively. The 1,280-token input assumption is a planning margin. The provider has 4.5 seconds to answer before the application uses deterministic facts or conservative moderation. Late responses still count. Check /api/usage for today's application totals and database bytes. The neuron field uses response usage when supplied and otherwise estimates from token counts. Reservations 0–2 track the three AI purposes, 3–7 track authentication, questions, picks, admin and chat, and 8 tracks read blocks. Compare against account analytics, which include independent test calls and can lag.
+
+[Durable Object pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/) · [Storage and runtime limits](https://developers.cloudflare.com/durable-objects/platform/limits/) · [Alarm semantics](https://developers.cloudflare.com/durable-objects/api/alarms/) · [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) · [Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/) · [Granite model](https://developers.cloudflare.com/workers-ai/models/granite-4.0-h-micro/)
 
 ## Verification commands
 
@@ -82,4 +101,4 @@ The earlier alarm-only runs failed the cadence assertion at sequence 27, immedia
 
 The standalone SQLite round trip compared 10,000 full event objects using deep equality against fresh decoding, including fractional coordinates. The database occupied 864,256 bytes (85.46 MiB projected over 36 days at three seconds, 106.82 MiB at 2.4 seconds). A second 10,000-insert measurement in the workerd SQLite database added 851,968 bytes, projecting to 105.3 MiB at 2.4 seconds. The first figure includes initial database pages and the second measures marginal growth.
 
-The local suite also includes desktop, tablet, mobile, offline reload and synthetic push-handler tests on both profiles. No live model call, public HTTPS or WSS endpoint, account-level usage check, or public load test was performed during this local-only evaluation. These are prerequisites for any later release.
+The local suite also includes desktop, tablet, mobile, offline reload and synthetic push-handler tests on both profiles. The original tests above were local. See [production measurements](PERFORMANCE.md) for separate public results.
