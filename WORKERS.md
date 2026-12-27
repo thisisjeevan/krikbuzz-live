@@ -35,12 +35,12 @@ On 27 December 2026 the account subscriptions API showed no subscriptions. Cloud
 
 ### One-room daily planning scenario
 
-These are estimates for a full UTC day. Cloudflare applies the quotas across the account. The scenario includes 1,000 sessions, each with six dynamic reads, a WebSocket upgrade and one reconnect. Add 3,050 writes via the HTTP API at its configured operation caps. Static assets bypass the Worker. Requests rejected by the app still count.
+These are estimates for a full UTC day. Cloudflare applies the quotas across the account. The scenario includes 1,000 sessions, each with six dynamic reads, a WebSocket upgrade and one reconnect. Add 3,050 POST requests via the HTTP API at its configured operation caps. Static assets bypass the Worker. Requests rejected by the app still count.
 
 |Dimension|Free allowance|Scenario and margin|
 |---|---:|---|
 |Worker requests|100,000/day|11,050 including both upgrades per session. 88,950 left.|
-|Durable Object requests|100,000/day|11,050 forwarded + up to 36,000 regular alarms + 1,000 retry allowance = 48,050. Incoming application messages add one request per 20. The stream is read-only. Outgoing frames are free.|
+|Durable Object requests|100,000/day|11,050 forwarded + up to 36,000 regular alarms + 1,000 retries + a conservative allowance for 2,000 socket lifecycle events = 50,050. Incoming application messages add one request per 20. The stream is read-only. Outgoing frames are free.|
 |Active duration|13,000 GB-s/day|One room at 0.128 GB for 86,400 seconds gives 11,059.2 GB-s, leaving 1,940.8 even without hibernation. Concurrent viewers share that room.|
 |CPU|10 ms per Free Worker invocation|The router checks origins and forwards traffic. At the limit, 11,050 invocations represent 110.5 CPU seconds. The Durable Object has a separate documented 30-second default per invocation.|
 |SQLite writes|100,000 rows/day|87,101 planned including retry and index allowances. 12,899 left.|
