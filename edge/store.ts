@@ -13,12 +13,38 @@ export class Log {
  CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,name TEXT UNIQUE,email TEXT UNIQUE,hash TEXT,role TEXT DEFAULT 'fan');
  CREATE TABLE IF NOT EXISTS limits(scope TEXT PRIMARY KEY,times TEXT) WITHOUT ROWID;
  CREATE TABLE IF NOT EXISTS budgets(id INTEGER PRIMARY KEY,n INTEGER);
+ CREATE TABLE IF NOT EXISTS inference(day INTEGER,purpose TEXT,calls INTEGER,input INTEGER,output INTEGER,neurons REAL,PRIMARY KEY(day,purpose)) WITHOUT ROWID;
  CREATE TABLE IF NOT EXISTS messages(id TEXT,name TEXT,message TEXT,ts INTEGER);
  CREATE TABLE IF NOT EXISTS picks(cycle INTEGER,innings INTEGER,ov INTEGER,uid TEXT,bucket TEXT,actual INTEGER,points INTEGER,PRIMARY KEY(cycle,innings,ov,uid)) WITHOUT ROWID;
  CREATE INDEX IF NOT EXISTS personal ON picks(uid,cycle,innings,ov);`)
   }
+  // Reserve blocks durably. Eviction discards remaining credit. Count actual scans,
+  // including auth and settlement lookups, but keep the match clock independent.
+  private day = -1
+  private credit = 0
+  guardRead() {
+    const day = Math.floor(Date.now() / 86400000)
+    if (day !== this.day) {
+      this.credit = 0
+      this.day = day
+    }
+    if (this.credit > 0) return
+    const blocks = 1 + Math.floor(-this.credit / 4096)
+    const grant = this.sql
+      .exec(
+        'INSERT INTO budgets VALUES (?,?) ON CONFLICT(id) DO UPDATE SET n=n+excluded.n WHERE n+excluded.n<=800 RETURNING n',
+        day * 10 + 8,
+        blocks,
+      )
+      .toArray()
+    if (!grant.length) fail(429, 'Daily read allowance reached.')
+    this.credit += blocks * 4096
+  }
   rows(sql: string, ...args: (number | string | null)[]): any[] {
-    return this.sql.exec(sql, ...args).toArray()
+    const cursor = this.sql.exec(sql, ...args)
+    const rows = cursor.toArray()
+    this.credit -= cursor.rowsRead
+    return rows
   }
   latest() {
     const seq = this.rows('SELECT seq FROM v1 ORDER BY seq DESC LIMIT 1')[0]?.seq || 0

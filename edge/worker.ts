@@ -54,20 +54,40 @@ export class MatchRoom extends DurableObject<Env> {
       let timer: ReturnType<typeof setTimeout> | undefined
       try {
         // Debit before making the call. Failed requests do not refund the daily allowance.
-        const claimed = this.db.rows(reserveSQL, budgetKey(Date.now(), purpose), caps[purpose])
+        const now = Date.now()
+        const claimed = this.db.rows(reserveSQL, budgetKey(now, purpose), caps[purpose])
         if (!claimed.length) return null
         await this.ctx.storage.sync()
-        const result: any = await Promise.race([
-          this.env.AI.run(aiModel, {
-            messages: [{ role: 'user', content: input }],
-            temperature: 0,
-            max_tokens: maxOutput,
-          }),
-          new Promise((resolve) => {
-            timer = setTimeout(() => resolve(null), 2200)
+        const inference = this.env.AI.run(aiModel, {
+          messages: [{ role: 'user', content: input }],
+          temperature: 0,
+          max_tokens: maxOutput,
+        }).then((r: any) => {
+          const u = r?.usage
+          if (u && Number.isFinite(u.prompt_tokens) && Number.isFinite(u.completion_tokens)) {
+            const neurons = Number.isFinite(u.neurons)
+              ? u.neurons
+              : (1542 * u.prompt_tokens + 10158 * u.completion_tokens) / 1e6
+            this.db.sql.exec(
+              'INSERT INTO inference VALUES (?,?,1,?,?,?) ON CONFLICT(day,purpose) DO UPDATE SET calls=calls+1,input=input+excluded.input,output=output+excluded.output,neurons=neurons+excluded.neurons',
+              Math.floor(now / 86400000),
+              purpose,
+              u.prompt_tokens,
+              u.completion_tokens,
+              neurons,
+            )
+          }
+          return r?.response ?? r?.choices?.[0]?.message?.content
+        })
+        // A late provider reply counts towards usage even if the UI already fell back.
+        this.ctx.waitUntil(inference.catch(() => undefined))
+        const result = await Promise.race([
+          inference,
+          new Promise<null>((resolve) => {
+            timer = setTimeout(() => resolve(null), 4500)
           }),
         ])
-        return JSON.parse(result?.response || 'null')
+        return typeof result === 'string' ? JSON.parse(result) : null
       } catch {
         return null
       } finally {
@@ -124,13 +144,14 @@ export class MatchRoom extends DurableObject<Env> {
         ws.close(1013, 'Resume from last ball')
       }
     }
-    if (b.complete || b.state.done) this.broadcast({ type: 'leaderboard', ...this.db.board(b.cycle) })
+    if ((b.complete || b.state.done) && this.ctx.getWebSockets().length)
+      this.broadcast({ type: 'leaderboard', ...this.db.board(b.cycle) })
     this.ctx.waitUntil(this.commentary(b).catch(() => console.warn('Commentary unavailable')))
     return b
   }
   async commentary(b: Ball) {
     // Only innings endings and occasional boundaries are candidates for remote wording.
-    const candidate = b.state.done || (b.result === '6' && b.seq % 48 === 0)
+    const candidate = b.seq === 1 || b.state.done || (b.result === '6' && b.seq % 48 === 0)
     const event = await compose(b, candidate ? this.provider('commentary') : async () => null)
     const { commentary, recap, source } = event
     if (
@@ -170,6 +191,14 @@ export class MatchRoom extends DurableObject<Env> {
   replay(ws: WebSocket, since: number) {
     const mark = this.last.seq
     // A session that fell far behind gets another bounded batch on each alarm.
+    if (since < mark) {
+      try {
+        this.db.guardRead()
+      } catch {
+        ws.close(1013, 'Replay budget reached')
+        return
+      }
+    }
     const batch = this.db.read(since, mark, 0, 128)
     for (const b of batch) ws.send(JSON.stringify(b))
     const seq = batch.at(-1)?.seq ?? since
@@ -268,6 +297,22 @@ export class MatchRoom extends DurableObject<Env> {
             ok ? 200 : 503,
           )
         }
+        if (path === '/api/usage') {
+          const day = Math.floor(Date.now() / 86400000)
+          return json({
+            day,
+            bytes: this.db.sql.databaseSize,
+            inference: this.db.rows(
+              'SELECT purpose,calls,input,output,neurons FROM inference WHERE day=?',
+              day,
+            ),
+            reservations: this.db.rows(
+              'SELECT id%10 AS category,n FROM budgets WHERE id BETWEEN ? AND ?',
+              day * 10,
+              day * 10 + 8,
+            ),
+          })
+        }
         if (path === '/api/matches')
           return json([
             {
@@ -283,9 +328,11 @@ export class MatchRoom extends DurableObject<Env> {
             },
           ])
         if (path === '/api/push') return json({ key: null })
+        this.db.guardRead()
         if (path === '/api/me') return json(await this.user(r))
         if (path === '/api/profile') return json(this.db.profile((await this.user(r)).id))
       }
+      if (post) this.db.guardRead()
       if (post && (path === '/api/auth/signup' || path === '/api/auth/login'))
         return await this.auth(body, path.endsWith('signup'), ip)
       const root = '/api/matches/demo/'

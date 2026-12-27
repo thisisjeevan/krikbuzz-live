@@ -1,6 +1,6 @@
-export const caps = { commentary: 160, questions: 280, moderation: 320 }
+export const caps = { commentary: 400, questions: 280, moderation: 320 }
 export type Purpose = keyof typeof caps
-export const aiModel = '@cf/meta/llama-3.2-3b-instruct'
+export const aiModel = '@cf/ibm-granite/granite-4.0-h-micro'
 export const maxBytes = 1024,
   maxOutput = 80
 export function prompt(task: string, data: unknown) {

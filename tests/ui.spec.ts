@@ -12,7 +12,22 @@ for (const width of [1440, 820, 390]) {
     const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
     await expect(page.locator('.badge.on')).toBeVisible()
     await expect(page.locator('canvas')).toBeVisible({ timeout: 15000 })
-    await page.waitForTimeout(2600)
+    const mark = await page.evaluate(() => JSON.parse(localStorage.match).at(-1).seq)
+    await page.waitForFunction((n) => JSON.parse(localStorage.match).at(-1).seq > n, mark)
+    await expect
+      .poll(() =>
+        page
+          .locator('canvas')
+          .first()
+          .evaluate((el) => {
+            const gl = (el as HTMLCanvasElement).getContext('webgl2')
+            return (
+              !!gl && !gl.isContextLost() && gl.drawingBufferWidth > 100 && gl.drawingBufferHeight > 100
+            )
+          }),
+      )
+      .toBeTruthy()
+    await page.waitForTimeout(900)
     await page.screenshot({ path: 'test-results/match' + width + '.png' })
     expect(await page.evaluate(() => document.body.scrollWidth)).toBe(width)
     await click('Broadcast')
@@ -28,6 +43,11 @@ for (const width of [1440, 820, 390]) {
     await expect(page.locator('.response')).toContainText('leads')
     await click('Vision')
     await expect(page.locator('.wheel')).toBeVisible()
+    if (process.env.EDGE_URL) {
+      expect(await page.evaluate(() => sessionStorage.token)).toBeFalsy()
+      expect(errors).toEqual([])
+      return
+    }
     await click('Predictions')
     await click('6-10')
     await click('New fan? Create account')

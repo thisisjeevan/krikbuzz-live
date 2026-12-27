@@ -18,8 +18,10 @@ export class MatchRoom extends Base {
  constructor(ctx,env){
  super(ctx,env)
  env.AI={run:async(_model,{messages})=>{
+ if(_model!=='@cf/ibm-granite/granite-4.0-h-micro')throw Error()
+ const reply=(data)=>({choices:[{message:{content:JSON.stringify(data)}}],usage:{prompt_tokens:91,completion_tokens:6,neurons:0.20124}})
  const prompt=messages[0].content
- if(prompt.includes("match chat"))return {response:JSON.stringify({safe:!prompt.includes("rude")})}
+ if(prompt.includes("match chat"))return reply({safe:!prompt.includes("rude")})
  if(prompt.includes("cricket stats"))return {response:JSON.stringify({intent:"score",answer:"999999"})}
  const facts=JSON.parse(prompt.split("\\n").at(-1))
  return {response:JSON.stringify({line:facts.prefixes[0]+facts.outcome,order:[2,1,0]})}
@@ -29,7 +31,7 @@ export class MatchRoom extends Base {
  const p=new URL(r.url).pathname
  if(p==='/api/test/exhaust'){
  const day=Math.floor(Date.now()/86400000)*10
- this.db.sql.exec('INSERT OR REPLACE INTO budgets VALUES (?,160),(?,280),(?,320)',day,day+1,day+2)
+ this.db.sql.exec('INSERT OR REPLACE INTO budgets VALUES (?,400),(?,280),(?,320)',day,day+1,day+2)
  return Response.json(true)
  }
  if(p==='/api/test/promote'){this.db.sql.exec("UPDATE users SET role='admin'");return Response.json(true)}
@@ -164,6 +166,11 @@ try {
   const commentary = await call('test/comment')
   assert.equal(commentary.source, 'AI commentary')
   assert.equal(commentary.recap.length, 3)
+  assert.ok(
+    (await call('usage')).inference.some(
+      (x: any) => x.purpose === 'moderation' && x.calls > 0 && x.neurons > 0,
+    ),
+  )
   await call('test/exhaust')
   assert.equal((await call('test/comment')).source, 'Match engine')
   assert.equal((await call(root + 'ask', { question: 'Current score?' })).source, 'Match engine')
