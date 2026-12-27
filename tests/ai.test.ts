@@ -47,3 +47,29 @@ test('the three quick questions use their own SQL facts even if a provider picks
     assert.equal(result.source, 'Match engine')
   }
 })
+
+test('top scorer and evidence reset to the batting side when a chase starts', async () => {
+  const { answerWith } = await import('../server/analyst.ts')
+  const { initial, deliver } = await import('../src/cricket.ts')
+  const events: ReturnType<typeof deliver>[] = []
+  let s = initial()
+  while (!s.done && events.length < 300) {
+    const b = deliver(s, events.length + 1)
+    events.push(b)
+    s = b.state
+  }
+  assert.ok(s.done && Math.max(...s.bat.map((p) => p.runs)) > 4)
+  const chase = deliver(s, events.length + 1, '4')
+  events.push(chase)
+  for (const candidate of [{ intent: 'top' }, null, { intent: 'best' }]) {
+    const result = await answerWith(
+      'Top scorer?',
+      async () => candidate,
+      async () => events,
+    )
+    assert.ok('innings' in result)
+    assert.equal(result.innings, 2)
+    assert.deepEqual(result.evidence, [chase.seq, chase.seq])
+    assert.equal(result.answer, chase.batter + ' leads with 4 from 1 ball.')
+  }
+})

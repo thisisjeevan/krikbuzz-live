@@ -68,6 +68,25 @@ AI calls debit the durable counter before inference. The first delivery, innings
 
 [Durable Object pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/) · [Storage and runtime limits](https://developers.cloudflare.com/durable-objects/platform/limits/) · [Alarm semantics](https://developers.cloudflare.com/durable-objects/api/alarms/) · [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) · [Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/) · [Granite model](https://developers.cloudflare.com/workers-ai/models/granite-4.0-h-micro/)
 
+## Commentary coverage study
+
+**Decision on 27 December 2026 — retain the deployed policy.** Production publishes the ball before starting commentary. The engine can describe every ball. A successful model response must match an allowed factual line to carry the AI label. A provider deadline, refusal, unavailable quota or invalid response leaves the deterministic line available.
+
+Run `node tests/commentary-budget.ts` with Node 24. This offline calculation generates 36,050 deliveries including the allowance for 50 admin advances. It tests prompt lengths with long sequence IDs and does not send inference requests. The post-logout room counter showed 19.182 neurons over 32 commentary calls. Extrapolating that small, selected sample to all deliveries and reserving 1,671.84 neurons for questions and moderation gives about 23,282 neurons/day. With a reservation, usage write and accepted variant per delivery, the same workload projects to 194,051 writes/day.
+
+[Cloudflare's asynchronous Batch API](https://developers.cloudflare.com/workers-ai/features/batch-api/) queues requests for polling. That alone gives no guaranteed live deadline or reduction in token volume. The study therefore also models combining several facts into **one** prompt with one style choice per ball. That is substantially less work than writing individual lines. It assumes 2.7864 neurons per prompt under the existing input and output planning limits. The write baseline removes the 1,200 existing commentary-related writes from the 87,101-row scenario. Each replacement batch adds a reservation and usage update. The packed design would save all its choices in a third row.
+
+|Balls per prompt|Calls per day|Projected neurons including other features|Writes with per-ball updates|Writes with packed results|First ball waits before inference|
+|---|---:|---:|---:|---:|---:|
+|8|4,507|14,230|130,965|99,422|16.8 s|
+|12|3,005|10,045|127,961|94,916|26.4 s|
+|16|2,254|7,952|126,459|92,663|36 s|
+|24|1,503|5,860|124,957|90,410|55.2 s|
+|32|1,127|4,812|124,205|89,282|74.4 s|
+|91|397|2,778|122,745|87,092|216 s|
+
+Full prompts of 24, 32 and 91 balls exceeded the current 1,024-byte input cap in this test. Only 91 met the 400-call cap. The 16-ball case fits the account estimates only with a new packed format and a higher application cap. Its first delivery waits 36 seconds at normal cadence, before queueing or generation. No live batch model support, output validity, retry cost, restart recovery or replay compatibility was established. The estimates exclude extra polling, retries and recovery writes. No new binding, queue, storage format or production behavior was enabled.
+
 ## Production operations
 
 The live script is krikbuzz-live, the SQLite class is MatchRoom and the room name is demo. Keep both names and the v1 migration stable across releases. Cloudflare restarts the object on demand or for a pending alarm. There is no required browser session or paid scheduler. The public hostname has no configured end date. The target through 31 January 2027 is best effort. The [workers.dev guidance](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/) describes this as hobby hosting. Quotas, late alarms, outages and changes to the Free offering or AI catalog can affect availability.
@@ -83,7 +102,7 @@ npm run edge:load
 npx wrangler deploy -c wrangler.production.jsonc --dry-run
 ```
 
-The update command after approval is the last command without the dry-run flag. A push only runs CI. For a failed rollout, redeploy the last compatible code with the same namespace and secrets. Check /api/health for increasing seq and compare /api/usage with account analytics. The latter may be delayed. Do not start a duplicate simulator. Worker error logs omit request details. No external uptime or alert service is configured.
+The release session is signed out. An authorized future release requires a fresh login and a Free-plan check. The update command after approval is the last command without the dry-run flag. A push only runs CI. For a failed rollout, redeploy the last compatible code with the same namespace and secrets. Check /api/health for increasing seq and compare /api/usage with account analytics. The latter may be delayed. Do not start a duplicate simulator. Worker error logs omit request details. No external uptime or alert service is configured.
 
 To reproduce browser and WSS checks against the public release, set EDGE_TEST=1 and EDGE_URL to the HTTPS origin for npm run e2e. Set BASE to the same origin and BALLS=25 for npm run load. The separate node tests/production.ts probe uses EDGE_URL and writes a persistent fan, pick and chat message. Reserve quota and use it only with explicit permission.
 
@@ -103,7 +122,7 @@ $env:BALLS='25'
 npm.cmd run load
 ```
 
-The probe waits for 50 ready sockets, measures a common sequence window, disconnects all clients and waits until at least two more deliveries have been committed. Only replay frames received before the live marker count as recovered. The probe checks missing and duplicate events, delivery latency, and inter-delivery gaps including the disconnected interval. Run on the same machine or with synchronized clocks.
+The probe waits for 50 ready sockets, measures a common sequence window, disconnects all clients and waits until at least two more deliveries have been committed. Only replay frames received before the live marker count as recovered. The probe checks missing and duplicate events, delivery latency, and inter-delivery gaps including the disconnected interval. For loopback use the same host clock. For production HTTPS the probe calibrates against the room clock before and after each run and includes uncertainty in its pass criterion.
 
 ## Measured local results, 26–27 December 2026
 

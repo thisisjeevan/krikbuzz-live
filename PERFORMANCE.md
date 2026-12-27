@@ -48,7 +48,13 @@ Account-level GraphQL counters below use 00:00–15:40 UTC, queried at 15:53 UTC
 
 At sequence 2,883 SQLite reported 315,392 bytes. The room had recorded 42 production inferences, 7,627 input and 839 output tokens and 20.2811 neurons. Of 29 commentary attempts, 25 produced accepted lines in the saved history. Eleven questions and two moderation calls account for the remaining attempts. The other balls have deterministic commentary. Adding eight direct preflight calls gives 50 calls and approximately 22.7326 neurons as of that later snapshot. These are overlapping time windows. Do not sum them. See [the operating budget](WORKERS.md) for a full day under higher traffic.
 
-# Recorded checks · 26 December 2026
+## Final readiness checks · 27 December 2026
+
+- After revoking the deployment OAuth session, the previously accepted authorization check changed from HTTP 200 to 403. Wrangler reported signed out. The public site returned HTTPS 200 and health advanced from 3,121 to 3,129. Nine missed deliveries replayed before live sequence 3,131. No application secrets were rotated and the deployed version stayed in place.
+- In cycle 14, [the public history](https://krikbuzz-live.krikbuzz-stadium.workers.dev/api/matches/demo/balls?since=3235) shows Zayn Mehta finishing the first innings on 41 from 22 at sequence 3,236. The quick question at sequence 3,244 identified Arya Roy on 13 from six. Its evidence began at 3,237, the first ball of the chase. This verifies the current-innings scope even when the other team has a higher individual score.
+- The final local review suite passed 14 tests, including a new two-innings scope regression. [The earlier release run](https://github.com/thisisjeevan/krikbuzz-live/actions/runs/52119944093) had 13. The commentary budget check exercises six hypothetical batch sizes offline and makes no claim about successful generation.
+
+## Historical local baseline · 26 December 2026
 
 See [the Workers verification report](WORKERS.md) for the newer two-profile runs, measured alarm gaps, recovery probe and test methodology. The original baseline below used a fixed reconnect delay.
 
@@ -63,7 +69,7 @@ Windows build 10.0.26300, Intel Core i5-13420H, 12 logical CPUs. Node 24.16.0 cl
 
 Each client requests the current sequence, receives ten new deliveries, closes for 5.3 seconds and reconnects from its last cursor. In the two-server configuration, 25 sockets connect to each replica. The measurement starts at the application's delivery timestamp immediately before SQL persistence and ends when the client parses the frame. It includes commit, fan-out and parsing. It excludes rendering. Percentiles use nearest rank. Replayed events are counted separately. Shared timestamps assume aligned clocks. These short local runs provide no Internet latency or sustained availability guarantee.
 
-## Reproduce in PowerShell
+### Reproduce the local baseline in PowerShell
 
 Start the Compose scale profile as described in the README, using a disposable database. Then run the following.
 
@@ -76,10 +82,10 @@ npm.cmd run load
 
 The cluster probe signs up on one replica, observes the same fan's chat on the other through Redis, splits rate-limited requests across them and races two picks when the window is open. The load process exits unsuccessfully on timeouts, gaps, duplicates, insufficient recoveries or a latency above 1000 ms.
 
-## Other evidence
+### Additional local evidence
 
 - Ten Node tests passed, including 5,000 deliveries of accounting checks, an intentional lost publication, HTTP role boundaries, provider injection and idempotent settlement.
 - Five Playwright tests passed in Chromium. Widths 1440, 820 and 390 covered stadium controls, lightweight mode, scorecard, analytics, account creation, chat and prediction submission. Two additional checks covered offline reload with catch-up and a simulated notification. Screenshots in docs come from the browser tests.
-- A live Groq call returned a constrained commentary line, a top-scorer intent and an accepted neutral chat sample. A malformed provider response was tested separately with a fixture. No production quota, high-volume AI or live speech test was run.
+- A live Groq call returned a constrained commentary line, a top-scorer intent and an accepted neutral chat sample. A malformed provider response was tested separately with a fixture. This early Node test did not measure production quota. Workers measurements appear above. High-volume AI and live speech remain untested.
 
 - When the second Compose replica stopped, the surviving server moved from sequence 184 to 186 over 5.4 seconds.

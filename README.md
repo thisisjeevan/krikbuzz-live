@@ -6,11 +6,15 @@ Open the stadium without signing in. Create a fan account for predictions and ch
 
 Coastal Wolves meet Metro Falcons at Meridian Oval. Watch the simulated T20 without an account, rotate the 3D broadcast, select a delivery for replay, or follow the chase from the lightweight field view. Every cycle gets a new match number. The delivery cursor continues across cycles.
 
-![Desktop stadium and commentary from the local browser suite](docs/stadium.png)
+![Desktop stadium and commentary on Workers Free](docs/live-1440.png)
 
-[Mobile screenshot](docs/mobile.png) · [Architecture and API](ARCHITECTURE.md) · [Acceptance matrix](ACCEPTANCE.md) · [Test evidence](PERFORMANCE.md) · [AI usage](AI_USAGE_LOG.md)
+[Two-minute walkthrough](WALKTHROUGH.md) · [Mobile screenshot](docs/live-390.png) · [Architecture and API](ARCHITECTURE.md) · [Acceptance matrix](ACCEPTANCE.md) · [Test evidence](PERFORMANCE.md) · [AI usage](AI_USAGE_LOG.md)
 
-## Run locally
+## Verified scope
+
+[The feature matrix](ACCEPTANCE.md) separates public results, local checks and unavailable features. The live feed covers every ball with a factual line. Granite supplies selected validated lines. [The batching study](WORKERS.md#commentary-coverage-study) explains the limits. Wicket push is unavailable on the public Worker. The 50-client Linux run met the one-second target. Two Windows runs recorded outliers.
+
+## Run the alternative Node profile locally
 
 Use Node 24.16 or a newer Node 24 release and npm. The server executes TypeScript directly and serves the Vite build on the same origin.
 
@@ -30,8 +34,8 @@ Open [the match centre](http://127.0.0.1:3000). Rebuild after changing the clien
 - **Vision** explores past states with a delivery slider, over chart, wicket buttons, partnerships and a batter-filtered wagon wheel. Shot angles and distances are simulated. Select a shot to replay it.
 - **Predictions** accepts one points-only pick for the next unstarted over. The profile aggregates exact hits, streak and points across cycles. Leaderboard rank is for the current cycle. An incomplete or unopened over at innings end is void.
 - **Fan Zone** retains recent moderated messages. Without the model, try “Great shot!” or “Go Wolves!” Other text can be rejected while moderation is unavailable.
-- **Ask the Match** accepts questions such as “Who is the leading wicket-taker?”, “Compare innings”, and “What is the required run rate?” Answers show a delivery range. The optional microphone uses the browser speech API. Browser speech recognition may use a remote service.
-- **Offline** keeps the last public cycle on that device after a successful visit. The browser can offer installation on HTTPS or localhost. Wicket alerts require opt-in and server keys.
+- **Ask the Match** accepts questions such as “Who is the leading wicket-taker?”, “Compare innings”, and “What is the required run rate?” **Top scorer means the current innings.** It ranks the batting side by runs, breaking ties by fewer balls faced. In the chase, first-innings batters are excluded. Answers show a delivery range. The optional microphone uses the browser speech API. Browser speech recognition may use a remote service.
+- **Offline** keeps the last public cycle on that device after a successful visit. The browser can offer installation on HTTPS or localhost. Only the Node profile supports wicket subscriptions with opt-in and server keys.
 
 ## PostgreSQL and Redis
 
@@ -89,4 +93,4 @@ This separate container profile can involve hosting charges. It is outside the f
 
 The API follows the two supplied directives. No external grader schema was provided. The simulator models one match with alternating innings, a fixed five-bowler rotation, bowled wickets and single-run extras. It omits byes, run-outs, super overs, rain rules and bat runs on a no-ball. The stadium uses original procedural geometry and stylized movement. It is not measured ball tracking. The separate 3D chunk is about 261 kB gzipped.
 
-Groq integration was tested with a small live sample. The default local app uses deterministic commentary, statistics and conservative chat filters without a key. Three recap facts come from the reducer and the model can order them. Speech hardware, an actual remote push delivery, OS installation and large-scale Internet performance remain unverified. The service worker test uses a synthetic push. There is no password reset, account verification or abuse review console. Check account quotas before increasing traffic or retention.
+Production uses Workers AI. The alternative Groq integration was tested with a small live sample. The default local app uses deterministic commentary, statistics and conservative chat filters without a key. Three recap facts come from the reducer and the model can order them. Speech hardware, an actual remote push delivery, OS installation and large-scale Internet performance remain unverified. The service worker test uses a synthetic push. There is no password reset, account verification or abuse review console. Check account quotas before increasing traffic or retention.
